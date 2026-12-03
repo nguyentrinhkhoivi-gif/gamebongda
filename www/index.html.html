@@ -1,0 +1,3458 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ULTRA SOCCER 3D: PRO STADIUM - OVER 113 & PLAYSTYLES</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #060b14;
+            font-family: 'Inter', sans-serif;
+            color: #f8fafc;
+            touch-action: none;
+        }
+        .font-sport {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            z-index: 1;
+        }
+        .glass-panel {
+            background: rgba(9, 15, 28, 0.84);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+        .action-btn {
+            transition: transform 0.08s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+        }
+        .action-btn:active, .action-btn.active-key {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+        }
+        #radar-canvas {
+            width: 124px;
+            height: 82px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(12, 56, 26, 0.92);
+        }
+        @media (min-width: 640px) {
+            #radar-canvas {
+                width: 152px;
+                height: 98px;
+            }
+        }
+        body.phone-play-active #radar-canvas {
+            width: 96px;
+            height: 64px;
+        }
+        body.phone-play-active .action-btn {
+            min-height: 52px;
+            font-size: 11px;
+        }
+        @keyframes flipCard {
+            0% { transform: rotateY(90deg) scale(0.88); opacity: 0.2; }
+            100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+        }
+        .card-reveal {
+            animation: flipCard 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+    <!-- Canvas 3D Chính -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD Trận Đấu -->
+    <div id="hud-layer" class="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2 sm:p-4 hidden">
+        <!-- Hàng Trên: Tỷ số, Đồng hồ, Thẻ phạt, Thay người, Góc nhìn & Radar -->
+        <div class="flex flex-col gap-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 w-full">
+                <!-- Bảng tỷ số & Thời gian -->
+                <div id="scoreboard-panel" class="glass-panel rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 flex items-center gap-2 sm:gap-3 pointer-events-auto border-l-4 border-l-blue-500">
+                    <span id="tournament-badge" class="hidden sm:inline-block px-2 py-0.5 rounded bg-indigo-500/25 border border-indigo-400/40 font-sport font-extrabold text-[10px] tracking-widest text-indigo-300">
+                        UCL
+                    </span>
+                    <span id="tournament-stage-badge" class="hidden md:inline-block px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 font-sport font-bold text-[10px] text-amber-300">
+                        TỨ KẾT
+                    </span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span>
+                        <span id="home-team-label" class="font-sport font-bold text-xs sm:text-sm tracking-wide text-blue-300">VN PRO</span>
+                        <span id="cards-home-badge" class="text-[10px] font-bold px-1 rounded bg-white/10 text-amber-300">🟨0 🟥0</span>
+                        <span id="score-home" class="font-sport font-extrabold text-lg sm:text-2xl text-white ml-0.5">0</span>
+                    </div>
+                    <div class="text-slate-400 font-sport font-bold text-sm sm:text-base">-</div>
+                    <div class="flex items-center gap-1.5">
+                        <span id="score-away" class="font-sport font-extrabold text-lg sm:text-2xl text-white mr-0.5">0</span>
+                        <span id="cards-away-badge" class="text-[10px] font-bold px-1 rounded bg-white/10 text-amber-300">🟨0 🟥0</span>
+                        <span id="away-team-label" class="font-sport font-bold text-xs sm:text-sm tracking-wide text-rose-300">WORLD XI</span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+                    </div>
+
+                    <div class="h-6 w-px bg-white/15 mx-0.5"></div>
+
+                    <!-- Đồng hồ đếm ngược + Nút thêm thời gian -->
+                    <div class="flex items-center gap-1.5">
+                        <div class="text-center">
+                            <div id="match-timer" class="font-sport font-extrabold text-sm sm:text-lg text-emerald-400 leading-none">05:00</div>
+                            <div id="added-time-label" class="text-[9px] text-amber-300 font-semibold hidden">+0:00</div>
+                        </div>
+                        <button id="btn-add-time" title="Thêm 1:00 phút thi đấu" class="action-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-sport font-bold text-[10px] sm:text-xs px-2 py-1 rounded-lg cursor-pointer">
+                            +1:00
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Thông tin cầu thủ đang điều khiển & Nút tiện ích -->
+                <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+                    <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+                        <div>
+                            <div class="text-[9px] uppercase tracking-wider text-slate-400 leading-none">Cầu thủ & PlayStyle</div>
+                            <div id="active-player-name" class="font-sport font-bold text-xs sm:text-sm text-sky-300 leading-tight">#19 Quang Hải • Finesse+</div>
+                        </div>
+                        <div class="hidden sm:block h-6 w-px bg-white/15"></div>
+                        <div class="hidden sm:block">
+                            <div class="text-[9px] uppercase tracking-wider text-slate-400 leading-none">Thể lực</div>
+                            <div class="w-16 h-2 bg-slate-800 rounded-full overflow-hidden mt-1">
+                                <div id="stamina-bar" class="h-full bg-gradient-to-r from-emerald-400 to-lime-300 w-full transition-all duration-150"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="btn-hud-sub" class="action-btn bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 font-sport font-extrabold text-[10px] sm:text-xs px-2.5 py-2 rounded-xl cursor-pointer">
+                        🔁 Thay người (<span id="hud-subs-left">5</span>)
+                    </button>
+
+                    <button id="btn-toggle-gk" class="action-btn glass-panel hover:bg-white/15 text-amber-300 border border-amber-400/40 font-sport font-extrabold text-[10px] sm:text-xs px-2.5 py-2 rounded-xl cursor-pointer">
+                        🧤 Thủ môn: TẮT
+                    </button>
+
+                    <button id="btn-camera-mode" class="action-btn glass-panel hover:bg-white/15 text-amber-300 font-sport font-bold text-[10px] sm:text-xs px-2.5 py-2 rounded-xl cursor-pointer">
+                        📷 Cam: Truyền hình
+                    </button>
+
+                    <button id="btn-toggle-phone-play" class="action-btn glass-panel hover:bg-white/15 text-cyan-300 font-sport font-bold text-[10px] sm:text-xs px-2.5 py-2 rounded-xl cursor-pointer">
+                        📱 Phone Play: TẮT
+                    </button>
+
+                    <button id="btn-open-menu" class="action-btn glass-panel hover:bg-white/15 text-slate-200 font-sport font-bold text-[10px] sm:text-xs px-2.5 py-2 rounded-xl cursor-pointer">
+                        ⚙️ Menu
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hàng Radar 2D & Cảnh báo Trọng tài -->
+            <div class="flex items-start justify-between gap-2 w-full">
+                <div class="glass-panel p-1.5 rounded-xl pointer-events-auto">
+                    <canvas id="radar-canvas"></canvas>
+                    <div class="flex justify-between text-[9px] text-slate-300 px-1 mt-0.5 font-semibold">
+                        <span class="text-blue-400">● VN</span>
+                        <span>RADAR</span>
+                        <span class="text-rose-400">● OPP</span>
+                    </div>
+                </div>
+
+                <div id="referee-banner" class="hidden glass-panel border-amber-400/60 bg-amber-950/85 px-3.5 py-2 rounded-2xl text-center max-w-md mx-auto shadow-xl">
+                    <div id="referee-title" class="font-sport font-extrabold text-sm sm:text-base text-amber-300 tracking-wide">🟨 TRỌNG TÀI THỔI CÒI</div>
+                    <div id="referee-desc" class="text-xs text-amber-100/90 mt-0.5">Phạm lỗi nguy hiểm - Có thể rút thẻ hoặc đá phạt</div>
+                </div>
+
+                <div class="hidden md:flex flex-col items-end gap-1 glass-panel rounded-xl px-2.5 py-1.5 text-[10px] text-slate-300">
+                    <div><span class="text-amber-300 font-bold">WASD / Mũi tên</span>: Di chuyển</div>
+                    <div><span class="text-amber-300 font-bold">Space / Z</span>: Sút / Cứa lòng PlayStyle</div>
+                    <div><span class="text-amber-300 font-bold">X / C / V</span>: Sệt / Bổng / Chọc khe</div>
+                    <div><span class="text-amber-300 font-bold">B / F / Q / P</span>: Thay người / Xoạc / Đổi / Pen</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Thông báo sự kiện nhanh -->
+        <div id="event-toast" class="hidden self-center glass-panel border-2 border-emerald-400/70 bg-slate-950/90 px-6 py-3 rounded-2xl text-center shadow-2xl">
+            <div id="event-toast-title" class="font-sport font-extrabold text-xl sm:text-2xl text-emerald-400">⚽ VÀOOOOOO!</div>
+            <div id="event-toast-sub" class="text-xs sm:text-sm text-slate-200 mt-0.5">Cú dứt điểm đẳng cấp làm tung lưới đối phương!</div>
+        </div>
+
+        <!-- Hàng Dưới: Joystick Cảm Ứng & Cụm Nút Điều Khiển -->
+        <div class="flex items-end justify-between gap-2 w-full">
+            <div id="joystick-zone" class="relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-slate-900/65 border border-white/20 backdrop-blur-md pointer-events-auto flex items-center justify-center">
+                <div class="w-12 h-12 rounded-full bg-sky-400/35 border-2 border-sky-300 flex items-center justify-center pointer-events-none transition-transform duration-75" id="joystick-knob">
+                    <span class="text-[10px] font-sport font-bold text-white">MOVE</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1.5 sm:gap-2 pointer-events-auto max-w-md w-full sm:w-auto">
+                <button type="button" data-action="sprint" class="action-btn bg-amber-500/90 hover:bg-amber-400 text-slate-950 font-sport font-bold text-[10px] sm:text-xs px-2.5 py-2.5 rounded-xl cursor-pointer">
+                    ⚡ Tốc độ<br><span class="text-[9px] opacity-80">[Shift]</span>
+                </button>
+                <button type="button" data-action="pass" class="action-btn bg-sky-600/90 hover:bg-sky-500 text-white font-sport font-bold text-[10px] sm:text-xs px-2.5 py-2.5 rounded-xl cursor-pointer">
+                    👟 Chuyền<br><span class="text-[9px] opacity-80">[X]</span>
+                </button>
+                <button type="button" data-action="through" class="action-btn bg-indigo-600/90 hover:bg-indigo-500 text-white font-sport font-bold text-[10px] sm:text-xs px-2.5 py-2.5 rounded-xl cursor-pointer">
+                    🎯 Chọc khe<br><span class="text-[9px] opacity-80">[V]</span>
+                </button>
+                <button type="button" data-action="shoot" class="action-btn bg-emerald-500/95 hover:bg-emerald-400 text-slate-950 font-sport font-extrabold text-[10px] sm:text-xs px-2.5 py-2.5 rounded-xl cursor-pointer">
+                    ⚽ Sút<br><span class="text-[9px] opacity-80">[Space]</span>
+                </button>
+
+                <button type="button" data-action="curve" class="action-btn bg-fuchsia-600/90 hover:bg-fuchsia-500 text-white font-sport font-bold text-[10px] sm:text-xs px-2.5 py-2.5 rounded-xl cursor-pointer">
+                    🌀 Cứa lòng<br><span class="text-[9px] opacity-80">[Z]</span>
+                </button>
+                <button type="button" data-action="lob" class="action-btn bg-cyan-600/90 hover:bg-cyan-500 text-white font-sport font-bold text-[10px] sm:text-xs px-2.5 py-2.5 rounded-xl cursor-pointer">
+                    🎈 Tạt/Bổng<br><span class="text-[9px] opacity-80">[C]</span>
+                </button>
+                <button type="button" data-action="tackle" class="action-btn bg-rose-600/90 hover:bg-rose-500 text-white font-sport font-bold text-[10px] sm:text-xs px-2.5 py-2.5 rounded-xl cursor-pointer">
+                    🧤 Bay cứu/Xoạc<br><span class="text-[9px] opacity-80">[F / G]</span>
+                </button>
+                <button type="button" data-action="switch" class="action-btn bg-slate-700/95 hover:bg-slate-600 text-white font-sport font-bold text-[10px] sm:text-xs px-2.5 py-2.5 rounded-xl cursor-pointer">
+                    🔄 Đổi người<br><span class="text-[9px] opacity-80">[Q / K:GK]</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Màn Hình Chính / Chiến Thuật / Chế Độ / Đội Hình / Chuyển Nhượng / Code / Pack -->
+    <div id="start-modal" class="fixed inset-0 z-20 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md overflow-y-auto">
+        <div class="glass-panel w-full max-w-5xl rounded-3xl p-4 sm:p-6 border border-white/15 shadow-2xl my-auto max-h-[94vh] overflow-y-auto">
+            <!-- Header -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
+                <div>
+                    <div class="inline-flex flex-wrap items-center gap-2 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold mb-1">
+                        <span>OVER 113+ ENGINE</span>
+                        <span>•</span>
+                        <span>PLAYSTYLES+</span>
+                        <span>•</span>
+                        <span>17,000 CẦU THỦ</span>
+                    </div>
+                    <h1 class="font-sport font-extrabold text-2xl sm:text-4xl tracking-tight text-white">
+                        ULTRA SOCCER 3D: <span class="text-emerald-400">PRO STADIUM</span>
+                    </h1>
+                </div>
+
+                <!-- Thanh Tiền Tệ & Nút Quản Lý -->
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <div id="coins-display" class="font-sport font-extrabold text-sm text-amber-400 bg-amber-500/15 px-3 py-2 rounded-xl border border-amber-400/35">
+                        🪙 1,500
+                    </div>
+                    <button type="button" id="btn-open-squad-modal" class="action-btn bg-sky-500 hover:bg-sky-400 text-slate-950 font-sport font-extrabold text-xs px-3 py-2 rounded-xl cursor-pointer">
+                        👕 Đội Hình (<span id="squad-count-badge">11+6</span>)
+                    </button>
+                    <button type="button" id="btn-open-market-modal" class="action-btn bg-purple-600 hover:bg-purple-500 text-white font-sport font-extrabold text-xs px-3 py-2 rounded-xl cursor-pointer">
+                        🛒 Chuyển Nhượng
+                    </button>
+                    <button type="button" id="btn-open-pack-modal" class="action-btn bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-sport font-extrabold text-xs px-3 py-2 rounded-xl cursor-pointer">
+                        🎡 Vòng Quay 113+
+                    </button>
+                    <button type="button" id="btn-open-friends-modal" class="action-btn bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-sport font-extrabold text-xs px-3 py-2 rounded-xl cursor-pointer">
+                        👥 Bạn Bè
+                    </button>
+                    <button type="button" id="btn-open-code-modal" class="action-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-sport font-extrabold text-xs px-3 py-2 rounded-xl cursor-pointer">
+                        🎁 Giftcode
+                    </button>
+                </div>
+            </div>
+
+            <!-- Thanh Chọn 6 Chế Độ Thi Đấu -->
+            <div class="my-4 bg-slate-900/75 p-3.5 rounded-2xl border border-emerald-400/25">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">🎮 CHỌN CHẾ ĐỘ THI ĐẤU</span>
+                    <span id="selected-game-mode-desc" class="text-[11px] text-amber-300 font-semibold">🏆 Giải đấu Cúp (Người chơi trực tiếp điều khiển • 05:00)</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                    <button type="button" data-gamemode="CUP" class="gamemode-btn action-btn bg-amber-500 text-slate-950 border border-amber-300 font-sport font-extrabold text-xs py-2.5 px-2 rounded-xl cursor-pointer">
+                        🏆 GIẢI ĐẤU CÚP
+                    </button>
+                    <button type="button" data-gamemode="FRIENDLY" class="gamemode-btn action-btn bg-slate-800 text-slate-200 border border-white/15 font-sport font-bold text-xs py-2.5 px-2 rounded-xl cursor-pointer">
+                        ⚽ GIAO HỮU
+                    </button>
+                    <button type="button" data-gamemode="GK_PRO" class="gamemode-btn action-btn bg-slate-800 text-amber-300 border border-amber-400/40 font-sport font-bold text-xs py-2.5 px-2 rounded-xl cursor-pointer">
+                        🧤 THỦ MÔN PRO
+                    </button>
+                    <button type="button" data-gamemode="APEX" class="gamemode-btn action-btn bg-slate-800 text-purple-300 border border-purple-400/40 font-sport font-bold text-xs py-2.5 px-2 rounded-xl cursor-pointer">
+                        👑 ĐẤU ĐỈNH CAO
+                    </button>
+                    <button type="button" data-gamemode="VS_ATTACK" class="gamemode-btn action-btn bg-slate-800 text-rose-300 border border-rose-400/40 font-sport font-bold text-xs py-2.5 px-2 rounded-xl cursor-pointer">
+                        ⚡ TẤN CÔNG NHANH
+                    </button>
+                    <button type="button" data-gamemode="ONLINE_SIM" class="gamemode-btn action-btn bg-slate-800 text-cyan-300 border border-cyan-400/40 font-sport font-bold text-xs py-2.5 px-2 rounded-xl cursor-pointer">
+                        🤖 ĐẤU GIẢ LẬP
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bảng thông số kỹ thuật & Tùy chọn trận đấu -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 my-4">
+                <!-- Giải đấu -->
+                <div class="bg-slate-900/75 p-3.5 rounded-2xl border border-white/10">
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-amber-400 mb-1.5">
+                        🏆 Giải đấu danh giá
+                    </label>
+                    <select id="tournament-select" class="w-full bg-slate-800 text-white font-sport font-bold text-sm px-2.5 py-2 rounded-xl border border-amber-500/40 focus:outline-none">
+                        <option value="UCL" selected>UEFA Champions League</option>
+                        <option value="WC">FIFA World Cup 2026</option>
+                        <option value="EPL">English Premier League</option>
+                        <option value="AFF">ASEAN Mitsubishi Electric Cup</option>
+                    </select>
+                    <div id="tournament-stage-info" class="text-[11px] text-amber-300 mt-1.5 font-semibold">
+                        Vòng hiện tại: TỨ KẾT (1/3) • 05:00
+                    </div>
+                </div>
+
+                <!-- Sơ đồ chiến thuật & Tên đội -->
+                <div class="bg-slate-900/75 p-3.5 rounded-2xl border border-white/10">
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-sky-400 mb-1.5">
+                        📋 Sơ đồ & Tên đội bóng
+                    </label>
+                    <div class="flex gap-2">
+                        <select id="formation-select" class="w-28 bg-slate-800 text-white font-sport font-bold text-sm px-2.5 py-2 rounded-xl border border-sky-500/40 focus:outline-none">
+                            <option value="4-3-3" selected>4-3-3</option>
+                            <option value="4-4-2">4-4-2</option>
+                            <option value="3-5-2">3-5-2</option>
+                            <option value="5-3-2">5-3-2</option>
+                        </select>
+                        <input id="custom-team-name-input" type="text" maxlength="16" value="VN PRO" placeholder="Tên đội (VD: VN PRO)" class="flex-1 bg-slate-800 text-white font-sport font-bold text-sm px-3 py-2 rounded-xl border border-emerald-400/40 uppercase focus:outline-none">
+                    </div>
+                    <div class="text-[11px] text-slate-400 mt-1.5">
+                        Đổi sơ đồ hoặc bấm cầu thủ bên dưới để đổi vị trí ngay.
+                    </div>
+                </div>
+
+                <!-- Độ khó & Cấu hình thiết bị -->
+                <div class="bg-slate-900/75 p-3.5 rounded-2xl border border-white/10">
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-purple-400 mb-1.5">
+                        ⚙️ Độ khó & Thiết bị
+                    </label>
+                    <div class="flex gap-2 mb-2">
+                        <select id="difficulty-select" class="flex-1 bg-slate-800 text-white font-sport font-bold text-xs px-2.5 py-2 rounded-xl border border-purple-500/40 focus:outline-none">
+                            <option value="EASY">Dễ (Bot Thư Giãn)</option>
+                            <option value="NORMAL" selected>Thường (Cân Bằng)</option>
+                            <option value="HARD">Khó (Siêu Bot)</option>
+                        </select>
+                        <button type="button" id="btn-lite-mode" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 font-sport font-bold text-xs px-2.5 py-2 rounded-xl border border-emerald-400/30 cursor-pointer">
+                            ⚡ CAO (16GB)
+                        </button>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button type="button" id="mode-laptop-btn" class="flex-1 py-1.5 px-2 rounded-xl font-sport font-bold text-[11px] bg-sky-500 text-slate-950 cursor-pointer">
+                            💻 Laptop / PC
+                        </button>
+                        <button type="button" id="mode-phone-btn" class="flex-1 py-1.5 px-2 rounded-xl font-sport font-bold text-[11px] bg-slate-800 text-slate-300 border border-white/15 cursor-pointer">
+                            📱 Điện thoại
+                        </button>
+                        <button type="button" id="btn-fhd-mode" class="py-1.5 px-2 rounded-xl font-sport font-bold text-[11px] bg-slate-800 text-amber-300 border border-amber-400/30 cursor-pointer">
+                            🖥️ FHD
+                        </button>
+                        <button type="button" id="btn-load-1gb" class="py-1.5 px-2 rounded-xl font-sport font-bold text-[11px] bg-slate-800 text-purple-300 border border-purple-400/30 cursor-pointer">
+                            💾 1GB
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bảng Sân Chiến Thuật Trực Quan (Lấp đầy khoảng trống để đổi vị trí cầu thủ ngay) -->
+            <div class="bg-gradient-to-b from-emerald-950/75 via-emerald-900/55 to-emerald-950/80 border border-emerald-400/35 rounded-2xl p-3.5 mb-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <div class="flex items-center gap-2">
+                        <span class="font-sport font-extrabold text-xs uppercase tracking-wider text-emerald-300">🏟️ SƠ ĐỒ ĐỘI HÌNH TRÊN SÂN</span>
+                        <span id="pitch-swap-hint" class="text-[11px] text-amber-200 font-semibold">Bấm 2 cầu thủ bất kỳ để đổi vị trí ngay</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="squad-avg-ovr" class="font-sport font-extrabold text-xs text-amber-300 bg-slate-950/70 px-2.5 py-1 rounded-lg border border-amber-400/30">OVR TB: 88</span>
+                        <button type="button" id="btn-open-squad-modal" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-sport font-extrabold text-[11px] px-3 py-1 rounded-lg cursor-pointer">
+                            🔄 Dự bị & Bán
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Khung sân 2D chiến thuật với 11 vị trí có thể bấm đổi chỗ trực tiếp -->
+                <div id="tactical-pitch-board" class="relative w-full min-h-[220px] sm:min-h-[245px] rounded-2xl border border-white/20 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.08)_0%,rgba(6,78,59,0.55)_100%)] p-2.5 overflow-hidden">
+                    <div class="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-white/20"></div>
+                    <div class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full border border-white/20"></div>
+                    <div id="tactical-pitch-nodes" class="relative z-10 w-full h-full min-h-[200px] sm:min-h-[225px]"></div>
+                </div>
+            </div>
+
+            <!-- Danh sách 11 cầu thủ chủ lực đang đá chính + PlayStyles -->
+            <div class="bg-slate-900/60 border border-white/10 rounded-2xl p-3.5 mb-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <span id="starting-xi-header" class="text-xs font-bold uppercase tracking-wider text-slate-300">
+                        Đội hình xuất phát VN PRO & PlayStyles+ (Kho 17.000 cầu thủ)
+                    </span>
+                    <span id="squad-count-summary" class="font-sport font-bold text-xs text-sky-300">11 Đá chính • 6 Dự bị</span>
+                </div>
+                <div id="starting-xi-list" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5 text-xs"></div>
+            </div>
+
+            <!-- Nút bắt đầu trận đấu -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="text-xs text-slate-400 text-center sm:text-left">
+                    Thay người trực tiếp trong trận, PlayStyle+ tăng lực sút/xoáy/chuyền, Chuyển nhượng, Đấu Đỉnh Cao, Tấn Công Nhanh & Giả Lập PvP.
+                </div>
+                <button type="button" id="btn-start-match" class="action-btn w-full sm:w-auto bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 text-slate-950 font-sport font-extrabold text-base sm:text-lg px-8 py-3.5 rounded-2xl cursor-pointer">
+                    ⚽ RA SÂN THI ĐẤU NGAY
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Thay Người Trong Trận Đấu -->
+    <div id="sub-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-3xl rounded-3xl p-5 border border-emerald-400/40 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                <div>
+                    <h2 class="font-sport font-extrabold text-xl sm:text-2xl text-emerald-300">🔁 THAY NGƯỜI TRONG TRẬN ĐẤU</h2>
+                    <p class="text-xs text-slate-300">Chọn 1 cầu thủ trên sân và 1 cầu thủ dự bị (Còn <span id="modal-subs-left" class="text-amber-300 font-bold">5</span> lượt)</p>
+                </div>
+                <button type="button" id="btn-close-sub-modal" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs cursor-pointer">✕ Tiếp tục</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
+                <div class="bg-slate-900/80 p-3 rounded-2xl border border-sky-400/25">
+                    <div class="font-sport font-bold text-xs text-sky-300 uppercase mb-2">1. Cầu thủ đang đá trên sân</div>
+                    <div id="sub-pitch-list" class="space-y-1.5 max-h-64 overflow-y-auto pr-1"></div>
+                </div>
+                <div class="bg-slate-900/80 p-3 rounded-2xl border border-amber-400/25">
+                    <div class="font-sport font-bold text-xs text-amber-300 uppercase mb-2">2. Cầu thủ dự bị (100% Thể lực)</div>
+                    <div id="sub-bench-list" class="space-y-1.5 max-h-64 overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+                <div id="sub-summary-text" class="text-xs text-slate-300">Chưa chọn cặp cầu thủ thay thế.</div>
+                <button type="button" id="btn-confirm-sub" class="action-btn bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-sport font-extrabold text-xs sm:text-sm px-5 py-2.5 rounded-xl cursor-pointer">
+                    ✓ XÁC NHẬN THAY NGƯỜI
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Quản Lý Đội Hình (Đá Chính & Dự Bị) -->
+    <div id="squad-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-4xl rounded-3xl p-5 border border-sky-400/40 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                <div>
+                    <h2 class="font-sport font-extrabold text-xl sm:text-2xl text-sky-300">👕 QUẢN LÝ ĐỘI HÌNH & PLAYSTYLES+</h2>
+                    <p id="squad-swap-status" class="text-xs text-slate-300">Bấm 2 cầu thủ trên sân để đổi vị trí (VD: ST ↔ LW), hoặc bấm 1 cầu thủ đá chính + 1 dự bị để hoán đổi.</p>
+                </div>
+                <button type="button" id="btn-close-squad-modal" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs cursor-pointer">✕ Đóng</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
+                <div class="bg-slate-900/80 p-3 rounded-2xl border border-emerald-400/25">
+                    <div class="font-sport font-bold text-xs text-emerald-300 uppercase mb-2">Đội hình xuất phát (11 cầu thủ)</div>
+                    <div id="squad-xi-swap-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
+                </div>
+                <div class="bg-slate-900/80 p-3 rounded-2xl border border-amber-400/25">
+                    <div class="font-sport font-bold text-xs text-amber-300 uppercase mb-2">Danh sách dự bị & Siêu sao mở được</div>
+                    <div id="squad-bench-swap-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Thị Trường Chuyển Nhượng -->
+    <div id="market-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-4xl rounded-3xl p-5 border border-purple-400/40 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                <div>
+                    <h2 class="font-sport font-extrabold text-xl sm:text-2xl text-purple-300">🛒 THỊ TRƯỜNG CHUYỂN NHƯỢNG</h2>
+                    <p class="text-xs text-slate-300">Mua trực tiếp siêu sao OVR 113-114 hoặc bán cầu thủ dự bị / cầu thủ bị lặp để nhận Coins</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="market-coins-display" class="font-sport font-bold text-sm text-amber-400 bg-amber-500/15 px-3 py-1.5 rounded-xl border border-amber-400/30">🪙 1,500</span>
+                    <button type="button" id="btn-refresh-market" class="action-btn bg-purple-600 hover:bg-purple-500 text-white font-sport font-bold text-xs px-3 py-1.5 rounded-xl cursor-pointer">🔄 Làm mới</button>
+                    <button type="button" id="btn-close-market-modal" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer">✕ Đóng</button>
+                </div>
+            </div>
+
+            <div id="transfer-market-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 my-4"></div>
+
+            <div class="bg-slate-900/80 border border-rose-400/30 rounded-2xl p-3.5 mt-2">
+                <div class="font-sport font-bold text-xs uppercase tracking-wider text-rose-300 mb-2">💸 BÁN CẦU THỦ DỰ BỊ / BỊ LẶP NHẬN COINS</div>
+                <div id="market-sell-bench-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Nhập Mã Giftcode -->
+    <div id="code-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-5 border border-emerald-400/40 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                <h2 class="font-sport font-extrabold text-xl text-emerald-300">🎁 NHẬP MÃ GIFTCODE</h2>
+                <button type="button" id="btn-close-code-modal" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1 rounded-xl text-xs cursor-pointer">✕ Đóng</button>
+            </div>
+            <p class="text-xs text-slate-300 mt-3">Nhập mã quà tặng để nhận ngay Coins và siêu sao OVR 113 đưa thẳng vào đội hình:</p>
+            <div class="mt-3 flex gap-2">
+                <input id="giftcode-input" type="text" placeholder="KHAITRUONGGAME" class="flex-1 bg-slate-900 border border-emerald-400/40 rounded-xl px-3.5 py-2.5 font-sport font-bold text-sm text-amber-300 uppercase focus:outline-none">
+                <button type="button" id="btn-redeem-code" class="action-btn bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-sport font-extrabold text-xs px-4 py-2.5 rounded-xl cursor-pointer">
+                    NHẬN QUÀ
+                </button>
+            </div>
+            <div id="giftcode-feedback" class="mt-3 text-xs text-slate-300 bg-slate-900/75 p-3 rounded-xl border border-white/10">
+                Mã quà tặng khai trương: <span class="text-amber-300 font-sport font-bold">KHAITRUONGGAME</span> (Nhận 200,000 Coins + Ronaldo 113)
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Kết Bạn & Đấu Giả Lập Người Thật -->
+    <div id="friends-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-2xl rounded-3xl p-5 border border-cyan-400/40 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                <div>
+                    <h2 class="font-sport font-extrabold text-xl text-cyan-300">👥 KẾT BẠN & ĐẤU GIẢ LẬP NGƯỜI THẬT</h2>
+                    <p class="text-xs text-slate-300">ID của bạn: <span class="text-amber-300 font-sport font-bold">#VNPRO_2026</span> • Kết bạn và ghép trận PvP giả lập người thật</p>
+                </div>
+                <button type="button" id="btn-close-friends-modal" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer">✕ Đóng</button>
+            </div>
+
+            <div class="flex gap-2 my-3">
+                <input id="friend-add-input" type="text" placeholder="Nhập tên hoặc ID người chơi để kết bạn..." class="flex-1 bg-slate-900 border border-cyan-400/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                <button type="button" id="btn-add-friend" class="action-btn bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-sport font-extrabold text-xs px-4 py-2 rounded-xl cursor-pointer">
+                    + KẾT BẠN
+                </button>
+            </div>
+
+            <div id="friends-list-container" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Modal Vòng Quay Siêu Sao & Gói Over 113+ -->
+    <div id="pack-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-3xl rounded-3xl p-5 border border-amber-400/40 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                <div>
+                    <h2 class="font-sport font-extrabold text-xl sm:text-2xl text-amber-300">🎡 VÒNG QUAY SIÊU SAO & GÓI OVER 113+</h2>
+                    <p class="text-xs text-slate-300">Ronaldo (113), Messi (113), Mbappé (113), Harry Kane (113), Zidane (114) kèm PlayStyle+</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="pack-coins-display" class="font-sport font-bold text-sm text-amber-400 bg-amber-500/15 px-3 py-1.5 rounded-xl border border-amber-400/30">🪙 1,500</span>
+                    <button type="button" id="btn-close-pack-modal" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer">✕ Đóng</button>
+                </div>
+            </div>
+
+            <!-- Vòng Quay Siêu Sao -->
+            <div class="mt-4 bg-gradient-to-r from-indigo-950/85 via-purple-950/85 to-rose-950/85 border border-amber-400/40 rounded-2xl p-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="font-sport font-extrabold text-base text-amber-300">🎡 VÒNG QUAY SIÊU SAO (RONALDO, MESSI, MBAPPÉ, KANE, ZIDANE)</div>
+                        <div class="text-xs text-slate-200 mt-0.5">Mỗi siêu sao đều sở hữu PlayStyle+ riêng biệt và tự động vào đội hình chính!</div>
+                    </div>
+                    <button type="button" id="btn-spin-wheel" class="action-btn bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-sport font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-xl cursor-pointer">
+                        🎡 QUAY NGAY (🪙 15,000)
+                    </button>
+                </div>
+                <div id="wheel-star-strip" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mt-3"></div>
+            </div>
+
+            <!-- Các gói mở thẻ -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 my-4">
+                <button type="button" data-pack="STANDARD" class="action-btn bg-slate-800 hover:bg-slate-700 border border-sky-400/40 p-3.5 rounded-2xl text-left cursor-pointer">
+                    <div class="font-sport font-extrabold text-sm text-sky-300">GÓI TIÊU CHUẨN</div>
+                    <div class="text-[11px] text-slate-300 mt-0.5">OVR 75 - 85 • PlayStyle Cơ bản</div>
+                    <div class="font-sport font-bold text-amber-400 text-sm mt-2">🪙 250 Coins</div>
+                </button>
+                <button type="button" data-pack="ICON" class="action-btn bg-slate-800 hover:bg-slate-700 border border-purple-400/50 p-3.5 rounded-2xl text-left cursor-pointer">
+                    <div class="font-sport font-extrabold text-sm text-purple-300">GÓI NGÔI SAO</div>
+                    <div class="text-[11px] text-slate-300 mt-0.5">OVR 86 - 98 • PlayStyle+</div>
+                    <div class="font-sport font-bold text-amber-400 text-sm mt-2">🪙 950 Coins</div>
+                </button>
+                <button type="button" data-pack="OVER113" class="action-btn bg-gradient-to-br from-amber-500/30 to-rose-600/30 hover:from-amber-500/45 hover:to-rose-600/45 border-2 border-amber-400 p-3.5 rounded-2xl text-left cursor-pointer">
+                    <div class="font-sport font-extrabold text-sm text-amber-300">🔥 GÓI OVER 113+</div>
+                    <div class="text-[11px] text-amber-100 mt-0.5">Chắc chắn OVR 113 - 114 + PlayStyle+</div>
+                    <div class="font-sport font-bold text-amber-300 text-sm mt-2">🪙 25,000 Coins</div>
+                </button>
+            </div>
+
+            <div id="pack-result-area" class="min-h-[150px] bg-slate-900/75 rounded-2xl border border-white/10 p-4 flex flex-col items-center justify-center text-center">
+                <p class="text-xs text-slate-400">Quay vòng quay hoặc mở gói OVER 113+ để chiêu mộ siêu sao!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Kết Thúc Trận Đấu & Tiền Thưởng -->
+    <div id="end-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-6 border border-emerald-400/35 text-center shadow-2xl">
+            <div class="text-xs font-bold uppercase tracking-widest text-emerald-400">HẾT GIỜ THI ĐẤU</div>
+            <h2 id="end-match-title" class="font-sport font-extrabold text-2xl sm:text-3xl text-white mt-1">CHIẾN THẮNG!</h2>
+            <div id="end-score-display" class="font-sport font-extrabold text-4xl text-amber-300 my-3">2 - 1</div>
+            <p id="end-match-desc" class="text-xs sm:text-sm text-slate-300 mb-4"></p>
+
+            <div class="bg-amber-500/15 border border-amber-400/40 rounded-2xl p-3 mb-5">
+                <div class="text-[11px] uppercase tracking-wider text-amber-300 font-bold">Tiền thưởng trận đấu</div>
+                <div id="end-reward-amount" class="font-sport font-extrabold text-2xl text-amber-400 mt-0.5">+🪙 0 Coins</div>
+            </div>
+
+            <div class="flex gap-2.5">
+                <button type="button" id="btn-end-rematch" class="flex-1 action-btn bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-sport font-extrabold text-sm py-3 rounded-xl cursor-pointer">
+                    ⚽ ĐÁ TIẾP / TÁI ĐẤU
+                </button>
+                <button type="button" id="btn-end-home" class="flex-1 action-btn bg-slate-800 hover:bg-slate-700 text-white font-sport font-bold text-sm py-3 rounded-xl border border-white/15 cursor-pointer">
+                    🏠 VỀ MENU
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. CƠ SỞ DỮ LIỆU 17,000 CẦU THỦ, PLAYSTYLES+ & SIÊU SAO OVER 113+
+        // =========================================================================
+        const TOTAL_DATABASE_PLAYERS = 17000;
+        const FIRST_NAMES = ['Quang', 'Hoàng', 'Tiến', 'Văn', 'Minh', 'Tuấn', 'Đức', 'Thành', 'Hùng', 'Nam', 'Lucas', 'Mateo', 'Julian', 'Enzo', 'Kai', 'Luka', 'Kevin', 'Vinicius', 'Jude', 'Erling', 'Kylian', 'Bukayo', 'Rodri', 'Pedri', 'Bruno'];
+        const LAST_NAMES = ['Hải', 'Đức', 'Linh', 'Toàn', 'Vương', 'Anh', 'Dũng', 'Long', 'Sơn', 'Khôi', 'Silva', 'Fernandez', 'Alvarez', 'Bellingham', 'Haaland', 'Mbappe', 'Saka', 'Rodrygo', 'Gvardiol', 'Szoboszlai', 'Kimmich', 'Musiala', 'Wirtz', 'Odegaard', 'Saliba'];
+        const POSITIONS = ['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST'];
+
+        const PLAYSTYLES = {
+            POWER_SHOT: {
+                id: 'POWER_SHOT',
+                name: 'Power Shot+',
+                badge: '💥 Power Shot+',
+                shotMult: 1.25,
+                curveMult: 1.05,
+                passMult: 1.02,
+                paceMult: 1.06
+            },
+            FINESSE_SHOT: {
+                id: 'FINESSE_SHOT',
+                name: 'Finesse Shot+',
+                badge: '🌀 Finesse Shot+',
+                shotMult: 1.14,
+                curveMult: 1.50,
+                passMult: 1.08,
+                paceMult: 1.08
+            },
+            QUICK_STEP: {
+                id: 'QUICK_STEP',
+                name: 'Quick Step+',
+                badge: '⚡ Quick Step+',
+                shotMult: 1.12,
+                curveMult: 1.12,
+                passMult: 1.06,
+                paceMult: 1.25
+            },
+            TRIVELA: {
+                id: 'TRIVELA',
+                name: 'Trivela+',
+                badge: '🎯 Trivela+',
+                shotMult: 1.18,
+                curveMult: 1.38,
+                passMult: 1.18,
+                paceMult: 1.10
+            },
+            PINGED_PASS: {
+                id: 'PINGED_PASS',
+                name: 'Pinged Pass+',
+                badge: '📡 Pinged Pass+',
+                shotMult: 1.06,
+                curveMult: 1.12,
+                passMult: 1.32,
+                paceMult: 1.08
+            },
+            INTERCEPT: {
+                id: 'INTERCEPT',
+                name: 'Intercept+',
+                badge: '🛡️ Intercept+',
+                shotMult: 1.05,
+                curveMult: 1.05,
+                passMult: 1.14,
+                paceMult: 1.12
+            },
+            FAR_REACH: {
+                id: 'FAR_REACH',
+                name: 'Far Reach+',
+                badge: '🧤 Far Reach+',
+                shotMult: 1.05,
+                curveMult: 1.05,
+                passMult: 1.15,
+                paceMult: 1.15
+            }
+        };
+
+        const PLAYSTYLE_LIST = Object.values(PLAYSTYLES);
+
+        const OVER_113_STARS = [
+            { num: 7, name: 'Cristiano Ronaldo', shortName: 'C. Ronaldo', pos: 'ST', ovr: 113, playStyle: PLAYSTYLES.POWER_SHOT },
+            { num: 10, name: 'Lionel Messi', shortName: 'L. Messi', pos: 'RW', ovr: 113, playStyle: PLAYSTYLES.FINESSE_SHOT },
+            { num: 9, name: 'Kylian Mbappé', shortName: 'K. Mbappé', pos: 'LW', ovr: 113, playStyle: PLAYSTYLES.QUICK_STEP },
+            { num: 19, name: 'Harry Kane', shortName: 'H. Kane', pos: 'ST', ovr: 113, playStyle: PLAYSTYLES.TRIVELA },
+            { num: 5, name: 'Zinedine Zidane', shortName: 'Z. Zidane', pos: 'CAM', ovr: 114, playStyle: PLAYSTYLES.PINGED_PASS }
+        ];
+
+        const TOURNAMENTS = {
+            UCL: { code: 'UCL', name: 'UEFA Champions League', adColor: 0x2563eb },
+            WC: { code: 'WC26', name: 'FIFA World Cup 2026', adColor: 0x10b981 },
+            EPL: { code: 'EPL', name: 'English Premier League', adColor: 0x9333ea },
+            AFF: { code: 'AFF', name: 'ASEAN Cup', adColor: 0xe11d48 }
+        };
+
+        const TOURNAMENT_ROUNDS = [
+            { name: 'TỨ KẾT', bonus: 600 },
+            { name: 'BÁN KẾT', bonus: 900 },
+            { name: 'CHUNG KẾT', bonus: 1500 }
+        ];
+
+        const GAME_MODES = {
+            CUP: { oppName: 'WORLD XI', oppOvr: 92, duration: 300, desc: '🏆 Giải đấu Cúp (Người chơi trực tiếp điều khiển • 05:00)' },
+            FRIENDLY: { oppName: 'REAL MADRID XI', oppOvr: 94, duration: 300, desc: '⚽ Giao hữu (Người chơi trực tiếp điều khiển • 05:00)' },
+            GK_PRO: { oppName: 'GALACTICOS XI', oppOvr: 96, duration: 300, isGkMode: true, desc: '🧤 Thủ Môn Pro (Bạn điều khiển Thủ môn bay cứu thua • 05:00)' },
+            APEX: { oppName: 'APEX LEGENDS 113+', oppOvr: 113, duration: 300, desc: '👑 Đấu Đỉnh Cao (Người chơi trực tiếp điều khiển vs OVR 113+ • 05:00)' },
+            VS_ATTACK: { oppName: 'FAST STRIKE XI', oppOvr: 95, duration: 90, desc: '⚡ Tấn Công Nhanh (Người chơi trực tiếp dứt điểm • 01:30)' },
+            ONLINE_SIM: { oppName: 'PRO SIMULATOR XI', oppOvr: 112, duration: 240, isSim: true, desc: '🤖 Đấu Giả Lập (AI tự động điều khiển đội bóng của bạn)' }
+        };
+
+        const FORMATIONS = {
+            '4-3-3': [
+                { role: 'GK', x: -47, z: 0 },
+                { role: 'LB', x: -33, z: -24 },
+                { role: 'CB', x: -35, z: -9 },
+                { role: 'CB', x: -35, z: 9 },
+                { role: 'RB', x: -33, z: 24 },
+                { role: 'CM', x: -16, z: -14 },
+                { role: 'CDM', x: -20, z: 0 },
+                { role: 'CM', x: -16, z: 14 },
+                { role: 'LW', x: 14, z: -22 },
+                { role: 'ST', x: 19, z: 0 },
+                { role: 'RW', x: 14, z: 22 }
+            ],
+            '4-4-2': [
+                { role: 'GK', x: -47, z: 0 },
+                { role: 'LB', x: -33, z: -24 },
+                { role: 'CB', x: -35, z: -9 },
+                { role: 'CB', x: -35, z: 9 },
+                { role: 'RB', x: -33, z: 24 },
+                { role: 'LM', x: -14, z: -23 },
+                { role: 'CM', x: -17, z: -8 },
+                { role: 'CM', x: -17, z: 8 },
+                { role: 'RM', x: -14, z: 23 },
+                { role: 'ST', x: 17, z: -8 },
+                { role: 'ST', x: 17, z: 8 }
+            ],
+            '3-5-2': [
+                { role: 'GK', x: -47, z: 0 },
+                { role: 'CB', x: -34, z: -15 },
+                { role: 'CB', x: -35, z: 0 },
+                { role: 'CB', x: -34, z: 15 },
+                { role: 'LM', x: -12, z: -24 },
+                { role: 'CM', x: -16, z: -10 },
+                { role: 'CAM', x: -8, z: 0 },
+                { role: 'CM', x: -16, z: 10 },
+                { role: 'RM', x: -12, z: 24 },
+                { role: 'ST', x: 17, z: -8 },
+                { role: 'ST', x: 17, z: 8 }
+            ],
+            '5-3-2': [
+                { role: 'GK', x: -47, z: 0 },
+                { role: 'LWB', x: -28, z: -25 },
+                { role: 'CB', x: -34, z: -12 },
+                { role: 'CB', x: -35, z: 0 },
+                { role: 'CB', x: -34, z: 12 },
+                { role: 'RWB', x: -28, z: 25 },
+                { role: 'CM', x: -14, z: -12 },
+                { role: 'CDM', x: -20, z: 0 },
+                { role: 'CM', x: -14, z: 12 },
+                { role: 'ST', x: 17, z: -8 },
+                { role: 'ST', x: 17, z: 8 }
+            ]
+        };
+
+        function getPlayerFromDatabase(index) {
+            const safeIdx = Math.abs(Number(index) || 0) % TOTAL_DATABASE_PLAYERS;
+            const first = FIRST_NAMES[safeIdx % FIRST_NAMES.length];
+            const last = LAST_NAMES[Math.floor(safeIdx / FIRST_NAMES.length) % LAST_NAMES.length];
+            const pos = POSITIONS[safeIdx % POSITIONS.length];
+            const ovr = 74 + (safeIdx % 16);
+            const playStyle = PLAYSTYLE_LIST[safeIdx % PLAYSTYLE_LIST.length];
+            return {
+                id: safeIdx + 1,
+                name: `${first} ${last}`,
+                pos,
+                ovr,
+                playStyle
+            };
+        }
+
+        let coinsBalance = 1500;
+        const claimedCodes = new Set();
+
+        function createInitialHomeSquad() {
+            return [
+                { num: 1, name: 'Đặng Văn Lâm', pos: 'GK', ovr: 86, playStyle: PLAYSTYLES.FAR_REACH },
+                { num: 3, name: 'Quế Ngọc Hải', pos: 'CB', ovr: 87, playStyle: PLAYSTYLES.INTERCEPT },
+                { num: 4, name: 'Bùi Tiến Dũng', pos: 'CB', ovr: 85, playStyle: PLAYSTYLES.INTERCEPT },
+                { num: 5, name: 'Đoàn Văn Hậu', pos: 'LB', ovr: 86, playStyle: PLAYSTYLES.QUICK_STEP },
+                { num: 7, name: 'Hồ Tấn Tài', pos: 'RB', ovr: 85, playStyle: PLAYSTYLES.TRIVELA },
+                { num: 8, name: 'Đỗ Hùng Dũng', pos: 'CM', ovr: 87, playStyle: PLAYSTYLES.PINGED_PASS },
+                { num: 14, name: 'Nguyễn Hoàng Đức', pos: 'CDM', ovr: 89, playStyle: PLAYSTYLES.PINGED_PASS },
+                { num: 11, name: 'Nguyễn Tuấn Anh', pos: 'CM', ovr: 86, playStyle: PLAYSTYLES.TRIVELA },
+                { num: 19, name: 'Nguyễn Quang Hải', pos: 'RW', ovr: 90, playStyle: PLAYSTYLES.FINESSE_SHOT },
+                { num: 10, name: 'Nguyễn Công Phượng', pos: 'LW', ovr: 88, playStyle: PLAYSTYLES.QUICK_STEP },
+                { num: 22, name: 'Nguyễn Tiến Linh', pos: 'ST', ovr: 88, playStyle: PLAYSTYLES.POWER_SHOT }
+            ];
+        }
+
+        function createInitialBenchSquad() {
+            return [
+                { num: 23, name: 'Filip Nguyễn', pos: 'GK', ovr: 88, playStyle: PLAYSTYLES.FAR_REACH },
+                { num: 2, name: 'Phan Tuấn Tài', pos: 'LB', ovr: 84, playStyle: PLAYSTYLES.QUICK_STEP },
+                { num: 6, name: 'Lương Xuân Trường', pos: 'CM', ovr: 84, playStyle: PLAYSTYLES.PINGED_PASS },
+                { num: 17, name: 'Vũ Văn Thanh', pos: 'RB', ovr: 85, playStyle: PLAYSTYLES.POWER_SHOT },
+                { num: 18, name: 'Phạm Tuấn Hải', pos: 'ST', ovr: 87, playStyle: PLAYSTYLES.FINESSE_SHOT },
+                { num: 20, name: 'Bùi Vĩ Hào', pos: 'LW', ovr: 85, playStyle: PLAYSTYLES.QUICK_STEP }
+            ];
+        }
+
+        let homeSquadData = createInitialHomeSquad();
+        let benchSquadData = createInitialBenchSquad();
+
+        function isDuplicatePlayerName(name, zone = 'XI', skipIdx = -1) {
+            const clean = (name || '').trim().toLowerCase();
+            if (!clean) return false;
+            const xiCount = homeSquadData.filter((p, i) => (p.name || '').trim().toLowerCase() === clean && !(zone === 'XI' && i === skipIdx)).length;
+            const benchCount = benchSquadData.filter((p, i) => (p.name || '').trim().toLowerCase() === clean && !(zone === 'BENCH' && i === skipIdx)).length;
+            return (xiCount + benchCount) >= 1;
+        }
+
+        function getPlayerSellValue(playerObj) {
+            if (!playerObj) return 150;
+            const ovr = Number(playerObj.ovr || 80);
+            if (ovr >= 113) return 12000;
+            if (ovr >= 100) return 5000;
+            if (ovr >= 88) return 900;
+            return Math.max(150, (ovr - 70) * 35);
+        }
+
+        function renderWheelStrip() {
+            const strip = document.getElementById('wheel-star-strip');
+            if (!strip) return;
+            strip.innerHTML = '';
+            OVER_113_STARS.forEach((star) => {
+                const item = document.createElement('div');
+                item.className = 'bg-slate-950/75 border border-amber-400/40 rounded-xl px-2.5 py-2 text-center';
+                item.innerHTML = `
+                    <div class="font-sport font-extrabold text-sm text-amber-300">${star.ovr} <span class="text-sky-300 text-xs">${star.pos}</span></div>
+                    <div class="font-bold text-[11px] text-white truncate">${star.shortName}</div>
+                    <div class="text-[9px] text-emerald-300 truncate mt-0.5">${star.playStyle.badge}</div>
+                `;
+                strip.appendChild(item);
+            });
+        }
+
+        function showRefereeCall(title, desc, durationMs = 2000) {
+            const banner = document.getElementById('referee-banner');
+            const titleEl = document.getElementById('referee-title');
+            const descEl = document.getElementById('referee-desc');
+            if (!banner || !titleEl || !descEl) return;
+            titleEl.textContent = title;
+            descEl.textContent = desc;
+            banner.classList.remove('hidden');
+            clearTimeout(showRefereeCall._timer);
+            showRefereeCall._timer = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, durationMs);
+        }
+
+        const CAMERA_LABELS = [
+            '📷 Cam: Truyền hình',
+            '📷 Cam: Góc sát cầu thủ',
+            '📷 Cam: Toàn cảnh sân',
+            '📷 Cam: Góc thủ môn',
+            '📷 Cam: Drone quay chậm'
+        ];
+
+        const matchState = {
+            isRunning: false,
+            teamName: 'VN PRO',
+            opponentName: 'WORLD XI',
+            opponentOvr: 89,
+            gameMode: 'CUP',
+            formation: '4-3-3',
+            difficulty: 'NORMAL',
+            tournament: TOURNAMENTS.UCL,
+            tournamentRoundIndex: 0,
+            remainingSeconds: 300,
+            addedSeconds: 0,
+            subsRemaining: 5,
+            scoreHome: 0,
+            scoreAway: 0,
+            cardsHome: { yellow: 0, red: 0 },
+            cardsAway: { yellow: 0, red: 0 },
+            ballOwner: null,
+            lastTouchTeam: 'HOME',
+            setPieceMode: null,
+            setPieceTeam: null,
+            pauseUntil: 0,
+            ballPickupCooldown: 0,
+            opponentPickupCooldown: 0,
+            gkControlActive: false,
+            cameraMode: 0,
+            isPhonePlay: false,
+            isLiteMode: false,
+            isFullHD: false,
+            pack1GBLoaded: false,
+            pack1GBBuffer: null,
+            selectedPitchSubIdx: null,
+            selectedBenchSubIdx: null,
+            selectedSquadXiIdx: null,
+            selectedSquadBenchIdx: null,
+            selectedTacticalSlotIdx: null,
+            vsAttackWave: 0
+        };
+
+        const inputState = {
+            keys: {},
+            moveX: 0,
+            moveZ: 0
+        };
+
+        const ballPhysics = {
+            pos: new THREE.Vector3(0, 0.45, 0),
+            vel: new THREE.Vector3(0, 0, 0),
+            radius: 0.45,
+            spinZ: 0
+        };
+
+        let scene, camera, renderer;
+        let ballGroup, ballMesh;
+        let players = [];
+        let controlledPlayer = null;
+        let refereeObj = null;
+        let crowdGroup = null;
+        let stadiumAds = [];
+        let animFrameId = null;
+
+        let friendsList = [
+            { id: 'MINH_PRO_113', name: 'HLV Minh Pro', ovr: 113, rank: 'Thách Đấu I', status: 'ONLINE' },
+            { id: 'SON_TUNG_FC', name: 'Sơn Tùng FC', ovr: 111, rank: 'Đỉnh Cao III', status: 'ONLINE' },
+            { id: 'HANOI_ELITE', name: 'Hà Nội Elite', ovr: 109, rank: 'Chuyên Nghiệp I', status: 'IN_MATCH' }
+        ];
+
+        let marketListings = [];
+
+        function showToast(title, sub, durationMs = 2200) {
+            const toast = document.getElementById('event-toast');
+            const titleEl = document.getElementById('event-toast-title');
+            const subEl = document.getElementById('event-toast-sub');
+            if (!toast || !titleEl || !subEl) return;
+            titleEl.textContent = title;
+            subEl.textContent = sub;
+            toast.classList.remove('hidden');
+            clearTimeout(showToast._timer);
+            showToast._timer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, durationMs);
+        }
+
+        function updateCoinsUI() {
+            const formatted = `🪙 ${coinsBalance.toLocaleString()}`;
+            ['coins-display', 'pack-coins-display', 'market-coins-display'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = formatted;
+            });
+        }
+
+        function addPlayerToStartingXI(playerCard) {
+            const cardCopy = {
+                num: playerCard.num || ((Math.floor(Math.random() * 88) + 11)),
+                name: playerCard.name,
+                pos: playerCard.pos,
+                ovr: playerCard.ovr,
+                playStyle: playerCard.playStyle || PLAYSTYLES.QUICK_STEP
+            };
+
+            let targetSlotIdx = homeSquadData.findIndex(
+                (p) => (p.name || '').trim().toLowerCase() === cardCopy.name.trim().toLowerCase()
+            );
+
+            if (targetSlotIdx === -1) {
+                targetSlotIdx = homeSquadData.findIndex((p) => p.pos === cardCopy.pos && p.ovr < cardCopy.ovr);
+            }
+            if (targetSlotIdx === -1) {
+                let minOvr = Infinity;
+                homeSquadData.forEach((p, idx) => {
+                    if (p.pos !== 'GK' && p.ovr < minOvr) {
+                        minOvr = p.ovr;
+                        targetSlotIdx = idx;
+                    }
+                });
+            }
+            if (targetSlotIdx === -1) targetSlotIdx = 9;
+
+            const displaced = homeSquadData[targetSlotIdx];
+            homeSquadData[targetSlotIdx] = cardCopy;
+            if (displaced && (displaced.name || '').trim().toLowerCase() !== cardCopy.name.trim().toLowerCase()) {
+                benchSquadData.unshift(displaced);
+            }
+
+            renderStartingXIUI();
+            if (matchState.isRunning) {
+                const onPitch = players.find((p) => p.team === 'HOME' && p.squadIdx === targetSlotIdx);
+                if (onPitch) {
+                    onPitch.name = cardCopy.name;
+                    onPitch.ovr = cardCopy.ovr;
+                    onPitch.playStyle = cardCopy.playStyle;
+                    onPitch.stamina = 100;
+                    if (controlledPlayer === onPitch) {
+                        setControlledPlayer(onPitch);
+                    }
+                }
+            }
+        }
+
+        function renderStartingXIUI() {
+            const listEl = document.getElementById('starting-xi-list');
+            const avgEl = document.getElementById('squad-avg-ovr');
+            const countBadge = document.getElementById('squad-count-badge');
+            const countSummary = document.getElementById('squad-count-summary');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+
+            let totalOvr = 0;
+            homeSquadData.forEach((p, idx) => {
+                totalOvr += p.ovr;
+                const isOver110 = p.ovr >= 110;
+                const isSelected = matchState.selectedTacticalSlotIdx === idx;
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = isSelected
+                    ? 'text-left bg-emerald-500/30 border-2 border-emerald-300 rounded-xl px-2.5 py-1.5 flex flex-col justify-between gap-0.5 cursor-pointer'
+                    : (isOver110
+                        ? 'text-left bg-gradient-to-br from-amber-500/25 to-rose-900/35 border border-amber-400/65 hover:border-amber-300 rounded-xl px-2.5 py-1.5 flex flex-col justify-between gap-0.5 cursor-pointer'
+                        : 'text-left bg-slate-800/90 border border-white/10 hover:border-sky-400/50 rounded-xl px-2.5 py-1.5 flex flex-col justify-between gap-0.5 cursor-pointer');
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-1">
+                        <div class="truncate">
+                            <span class="text-[10px] font-bold text-sky-400 mr-1">${p.pos}</span>
+                            <span class="font-semibold text-white text-[11px]">${p.name}</span>
+                        </div>
+                        <span class="font-sport font-extrabold text-[11px] ${isOver110 ? 'text-amber-300' : 'text-emerald-300'}">${p.ovr}</span>
+                    </div>
+                    <div class="text-[9px] text-amber-200/90 truncate">${p.playStyle ? p.playStyle.badge : '⚡ Basic'}</div>
+                `;
+                card.addEventListener('click', () => handleTacticalPitchClick(idx));
+                listEl.appendChild(card);
+            });
+
+            if (avgEl) avgEl.textContent = `OVR TB: ${Math.round(totalOvr / homeSquadData.length)}`;
+            if (countBadge) countBadge.textContent = `${homeSquadData.length}+${benchSquadData.length}`;
+            if (countSummary) countSummary.textContent = `${homeSquadData.length} Đá chính • ${benchSquadData.length} Dự bị`;
+
+            renderTacticalPitchBoard();
+        }
+
+        function handleTacticalPitchClick(slotIdx) {
+            if (matchState.selectedTacticalSlotIdx === null) {
+                matchState.selectedTacticalSlotIdx = slotIdx;
+                renderStartingXIUI();
+                return;
+            }
+            if (matchState.selectedTacticalSlotIdx === slotIdx) {
+                matchState.selectedTacticalSlotIdx = null;
+                renderStartingXIUI();
+                return;
+            }
+
+            const firstIdx = matchState.selectedTacticalSlotIdx;
+            const pA = homeSquadData[firstIdx];
+            const pB = homeSquadData[slotIdx];
+            const posA = pA.pos;
+            pA.pos = pB.pos;
+            pB.pos = posA;
+            homeSquadData[firstIdx] = pB;
+            homeSquadData[slotIdx] = pA;
+            matchState.selectedTacticalSlotIdx = null;
+
+            renderStartingXIUI();
+            if (matchState.isRunning) {
+                spawnTeamsAndReferee();
+                resetKickoff(null);
+            }
+            showToast('🔀 ĐÃ ĐỔI VỊ TRÍ CẦU THỦ', `${pB.name} (${pB.pos}) ↔ ${pA.name} (${pA.pos})`);
+        }
+
+        function renderTacticalPitchBoard() {
+            const container = document.getElementById('tactical-pitch-nodes');
+            const hintEl = document.getElementById('pitch-swap-hint');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const slots = FORMATIONS[matchState.formation] || FORMATIONS['4-3-3'];
+            if (hintEl) {
+                if (matchState.selectedTacticalSlotIdx !== null) {
+                    const selP = homeSquadData[matchState.selectedTacticalSlotIdx];
+                    hintEl.innerHTML = `Đang chọn <span class="text-emerald-300 font-bold">${selP.name} (${selP.pos})</span> — bấm cầu thủ khác để đổi vị trí!`;
+                } else {
+                    hintEl.textContent = `Sơ đồ ${matchState.formation} • Bấm 2 cầu thủ để đổi vị trí ngay`;
+                }
+            }
+
+            slots.forEach((slot, idx) => {
+                const player = homeSquadData[idx % homeSquadData.length];
+                const leftPct = Math.max(8, Math.min(92, ((slot.x + 52) / 104) * 84 + 8));
+                const topPct = Math.max(14, Math.min(86, ((slot.z + 34) / 68) * 72 + 14));
+                const isSelected = matchState.selectedTacticalSlotIdx === idx;
+                const isStar = player.ovr >= 110;
+
+                const node = document.createElement('button');
+                node.type = 'button';
+                node.style.left = `${leftPct}%`;
+                node.style.top = `${topPct}%`;
+                node.className = `absolute -translate-x-1/2 -translate-y-1/2 px-2 py-1 rounded-xl border text-center transition-transform cursor-pointer shadow-lg ${
+                    isSelected
+                        ? 'bg-emerald-400 text-slate-950 border-white scale-110 z-20'
+                        : (isStar
+                            ? 'bg-amber-500/90 text-slate-950 border-amber-200 hover:scale-105'
+                            : 'bg-slate-900/90 text-white border-sky-400/60 hover:border-emerald-300 hover:scale-105')
+                }`;
+                node.innerHTML = `
+                    <div class="font-sport font-extrabold text-[10px] leading-none">${player.ovr} <span class="${isSelected ? 'text-slate-900' : 'text-sky-300'}">${player.pos}</span></div>
+                    <div class="font-bold text-[10px] leading-tight max-w-[74px] truncate mt-0.5">${player.name}</div>
+                `;
+                node.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    handleTacticalPitchClick(idx);
+                });
+                container.appendChild(node);
+            });
+        }
+
+        // =========================================================================
+        // 2. GIFTCODE (KHAITRUONGGAME), KẾT BẠN, THAY NGƯỜI & CHUYỂN NHƯỢNG
+        // =========================================================================
+        function redeemGiftCode() {
+            const input = document.getElementById('giftcode-input');
+            const feedback = document.getElementById('giftcode-feedback');
+            if (!input || !feedback) return;
+            const rawCode = input.value.trim().toUpperCase();
+
+            if (!rawCode) {
+                feedback.innerHTML = '<span class="text-rose-400 font-bold">Vui lòng nhập mã code trước khi nhận quà!</span>';
+                return;
+            }
+
+            if (rawCode === 'KHAITRUONGGAME') {
+                if (claimedCodes.has(rawCode)) {
+                    feedback.innerHTML = '<span class="text-amber-300 font-bold">Bạn đã nhận quà từ mã KHAITRUONGGAME rồi!</span>';
+                    return;
+                }
+                claimedCodes.add(rawCode);
+                coinsBalance += 200000;
+                updateCoinsUI();
+
+                const cr7Card = {
+                    num: 7,
+                    name: 'Cristiano Ronaldo',
+                    pos: 'ST',
+                    ovr: 113,
+                    playStyle: PLAYSTYLES.POWER_SHOT
+                };
+                addPlayerToStartingXI(cr7Card);
+
+                feedback.innerHTML = `
+                    <div class="text-emerald-400 font-extrabold">🎉 NHẬN QUÀ THÀNH CÔNG!</div>
+                    <div class="text-amber-300 font-bold mt-1">+ 200,000 Coins & Siêu sao Cristiano Ronaldo (OVR 113 • 💥 Power Shot+)</div>
+                    <div class="text-[11px] text-sky-300 mt-0.5">Cristiano Ronaldo đã được xếp vào đội hình chính!</div>
+                `;
+                showToast('🎁 GIFTCODE KHAITRUONGGAME', '+200,000 Coins & C. Ronaldo 113 đã vào đội hình!');
+            } else {
+                feedback.innerHTML = `<span class="text-rose-400 font-bold">Mã "${rawCode}" không hợp lệ.</span> Thử nhập <span class="text-amber-300 font-bold">KHAITRUONGGAME</span>.`;
+            }
+        }
+
+        function renderFriendsModal() {
+            const container = document.getElementById('friends-list-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            friendsList.forEach((fr, idx) => {
+                const statusBadge = fr.status === 'ONLINE'
+                    ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">● Trực tuyến</span>'
+                    : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">⚽ Đang đấu</span>';
+
+                const row = document.createElement('div');
+                row.className = 'bg-slate-900/85 border border-white/10 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2';
+                row.innerHTML = `
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-sport font-bold text-sm text-white">${fr.name}</span>
+                            <span class="text-[10px] font-sport font-bold text-amber-300">OVR ${fr.ovr}</span>
+                            ${statusBadge}
+                        </div>
+                        <div class="text-[11px] text-slate-400">ID: ${fr.id} • Hạng: ${fr.rank}</div>
+                    </div>
+                    <button type="button" data-friend-idx="${idx}" class="challenge-friend-btn action-btn bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-sport font-extrabold text-xs px-3.5 py-2 rounded-xl cursor-pointer">
+                        ⚔️ ĐẤU GIẢ LẬP PVP
+                    </button>
+                `;
+                container.appendChild(row);
+            });
+
+            container.querySelectorAll('.challenge-friend-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const idx = Number(btn.getAttribute('data-friend-idx'));
+                    const targetFriend = friendsList[idx];
+                    if (!targetFriend) return;
+                    document.getElementById('friends-modal')?.classList.add('hidden');
+                    document.getElementById('friends-modal')?.classList.remove('flex');
+                    setGameMode('ONLINE_SIM', targetFriend.name, targetFriend.ovr);
+                    startMatchFromModal();
+                });
+            });
+        }
+
+        function addFriendFromInput() {
+            const input = document.getElementById('friend-add-input');
+            if (!input) return;
+            const val = input.value.trim();
+            if (!val) return;
+            friendsList.unshift({
+                id: val.toUpperCase().replace(/\s+/g, '_'),
+                name: val,
+                ovr: 108 + (val.length % 7),
+                rank: 'Đỉnh Cao II',
+                status: 'ONLINE'
+            });
+            input.value = '';
+            renderFriendsModal();
+            showToast('👥 ĐÃ KẾT BẠN', `Đã thêm ${val} vào danh sách bạn bè!`);
+        }
+
+        function generateTransferMarket() {
+            marketListings = [
+                { ...OVER_113_STARS[0], price: 45000 },
+                { ...OVER_113_STARS[1], price: 45000 },
+                { ...OVER_113_STARS[2], price: 44000 },
+                { ...OVER_113_STARS[3], price: 42000 },
+                { ...OVER_113_STARS[4], price: 55000 }
+            ];
+
+            for (let i = 0; i < 4; i++) {
+                const dbPlayer = getPlayerFromDatabase(Math.floor(Math.random() * TOTAL_DATABASE_PLAYERS));
+                const ovr = Math.min(106, dbPlayer.ovr + 10);
+                marketListings.push({
+                    num: (dbPlayer.id % 88) + 11,
+                    name: dbPlayer.name,
+                    pos: dbPlayer.pos,
+                    ovr,
+                    playStyle: dbPlayer.playStyle,
+                    price: ovr * 180
+                });
+            }
+            renderTransferMarket();
+        }
+
+        function renderTransferMarket() {
+            const grid = document.getElementById('transfer-market-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            marketListings.forEach((item, idx) => {
+                const isHigh = item.ovr >= 113;
+                const card = document.createElement('div');
+                card.className = isHigh
+                    ? 'bg-gradient-to-br from-amber-500/20 via-slate-900 to-rose-950/50 border border-amber-400/60 rounded-2xl p-3.5 flex flex-col justify-between gap-2'
+                    : 'bg-slate-900/85 border border-white/10 rounded-2xl p-3.5 flex flex-col justify-between gap-2';
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-sport font-bold text-sky-400">${item.pos}</span>
+                            <span class="font-sport font-extrabold text-lg ${isHigh ? 'text-amber-300' : 'text-emerald-300'}">${item.ovr}</span>
+                        </div>
+                        <div class="font-sport font-bold text-sm text-white mt-0.5">${item.name}</div>
+                        <div class="text-[10px] text-amber-200 mt-1">${item.playStyle.badge}</div>
+                    </div>
+                    <button type="button" data-buy-idx="${idx}" class="buy-market-btn action-btn w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-sport font-extrabold text-xs py-2 rounded-xl cursor-pointer">
+                        MUA • 🪙 ${item.price.toLocaleString()}
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+
+            grid.querySelectorAll('.buy-market-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const idx = Number(btn.getAttribute('data-buy-idx'));
+                    const target = marketListings[idx];
+                    if (!target) return;
+                    if (coinsBalance < target.price) {
+                        showToast('🪙 KHÔNG ĐỦ COINS', `Cần 🪙 ${target.price.toLocaleString()} để mua ${target.name}!`);
+                        return;
+                    }
+                    coinsBalance -= target.price;
+                    updateCoinsUI();
+                    addPlayerToStartingXI(target);
+                    renderTransferMarket();
+                    showToast('✅ CHUYỂN NHƯỢNG THÀNH CÔNG', `${target.name} (${target.ovr}) đã gia nhập đội hình chính!`);
+                });
+            });
+
+            renderMarketSellBench();
+        }
+
+        function renderMarketSellBench() {
+            const sellContainer = document.getElementById('market-sell-bench-list');
+            if (!sellContainer) return;
+            sellContainer.innerHTML = '';
+
+            if (benchSquadData.length === 0) {
+                sellContainer.innerHTML = '<div class="text-xs text-slate-400 col-span-2 py-2">Không có cầu thủ dự bị nào để bán.</div>';
+                return;
+            }
+
+            benchSquadData.forEach((bp, idx) => {
+                const isDup = isDuplicatePlayerName(bp.name, 'BENCH', idx);
+                const sellPrice = getPlayerSellValue(bp);
+                const row = document.createElement('div');
+                row.className = `rounded-xl px-3 py-2 border flex items-center justify-between gap-2 text-xs ${
+                    isDup ? 'bg-rose-950/50 border-rose-400/50' : 'bg-slate-800/85 border-white/10'
+                }`;
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-bold text-amber-300">${bp.pos}</span>
+                            <span class="font-semibold text-white truncate">${bp.name}</span>
+                            <span class="font-sport font-bold text-emerald-300">${bp.ovr}</span>
+                            ${isDup ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 font-bold text-[9px]">BỊ LẶP</span>' : ''}
+                        </div>
+                        <div class="text-[10px] text-slate-400 truncate">${bp.playStyle ? bp.playStyle.badge : ''}</div>
+                    </div>
+                    <button type="button" data-sell-idx="${idx}" class="sell-bench-btn action-btn shrink-0 bg-rose-500 hover:bg-rose-400 text-white font-sport font-extrabold text-[11px] px-3 py-1.5 rounded-xl cursor-pointer">
+                        BÁN +🪙 ${sellPrice.toLocaleString()}
+                    </button>
+                `;
+                sellContainer.appendChild(row);
+            });
+
+            sellContainer.querySelectorAll('.sell-bench-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const idx = Number(btn.getAttribute('data-sell-idx'));
+                    const target = benchSquadData[idx];
+                    if (!target) return;
+                    const gain = getPlayerSellValue(target);
+                    benchSquadData.splice(idx, 1);
+                    coinsBalance += gain;
+                    updateCoinsUI();
+                    renderStartingXIUI();
+                    renderTransferMarket();
+                    showToast('💸 ĐÃ BÁN CẦU THỦ', `Bán ${target.name} (${target.ovr}) nhận +🪙 ${gain.toLocaleString()} Coins!`);
+                });
+            });
+        }
+
+        function renderSquadSwapModal() {
+            const xiList = document.getElementById('squad-xi-swap-list');
+            const benchList = document.getElementById('squad-bench-swap-list');
+            const statusEl = document.getElementById('squad-swap-status');
+            if (!xiList || !benchList) return;
+            xiList.innerHTML = '';
+            benchList.innerHTML = '';
+
+            if (statusEl) {
+                if (matchState.selectedSquadXiIdx !== null) {
+                    const firstP = homeSquadData[matchState.selectedSquadXiIdx];
+                    statusEl.innerHTML = `Đang chọn <span class="text-amber-300 font-bold">${firstP.name} (${firstP.pos})</span> trên sân • Bấm cầu thủ khác trên sân để <b>ĐỔI VỊ TRÍ</b>, hoặc bấm cầu thủ dự bị để <b>THAY NGƯỜI</b>.`;
+                } else {
+                    statusEl.textContent = 'Bấm 2 cầu thủ trên sân để đổi vị trí (VD: ST ↔ LW), hoặc bấm 1 cầu thủ đá chính + 1 dự bị để hoán đổi.';
+                }
+            }
+
+            homeSquadData.forEach((p, idx) => {
+                const active = matchState.selectedSquadXiIdx === idx;
+                const isDup = isDuplicatePlayerName(p.name, 'XI', idx);
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = `w-full text-left px-3 py-2 rounded-xl border flex items-center justify-between text-xs cursor-pointer ${
+                    active ? 'bg-emerald-500/25 border-emerald-400 text-white' : 'bg-slate-800/80 border-white/10 text-slate-200 hover:bg-slate-800'
+                }`;
+                row.innerHTML = `
+                    <div>
+                        <span class="font-bold text-sky-400 mr-1.5">${p.pos}</span>
+                        <span class="font-semibold">${p.name}</span>
+                        ${isDup ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 font-bold text-[9px]">BỊ LẶP</span>' : ''}
+                        <span class="block text-[10px] text-amber-200">${p.playStyle.badge}</span>
+                    </div>
+                    <span class="font-sport font-extrabold text-sm text-amber-300">${p.ovr}</span>
+                `;
+                row.addEventListener('click', () => {
+                    if (matchState.selectedSquadXiIdx !== null && matchState.selectedSquadXiIdx !== idx) {
+                        const firstIdx = matchState.selectedSquadXiIdx;
+                        const p1 = homeSquadData[firstIdx];
+                        const p2 = homeSquadData[idx];
+                        const pos1 = p1.pos;
+                        p1.pos = p2.pos;
+                        p2.pos = pos1;
+                        homeSquadData[firstIdx] = p2;
+                        homeSquadData[idx] = p1;
+                        matchState.selectedSquadXiIdx = null;
+                        renderStartingXIUI();
+                        renderSquadSwapModal();
+                        showToast('🔀 ĐÃ ĐỔI VỊ TRÍ CẦU THỦ', `${p2.name} (${p2.pos}) ↔ ${p1.name} (${p1.pos})!`);
+                        return;
+                    }
+                    matchState.selectedSquadXiIdx = active ? null : idx;
+                    trySwapSquadPlayers();
+                    renderSquadSwapModal();
+                });
+                xiList.appendChild(row);
+            });
+
+            benchSquadData.forEach((p, idx) => {
+                const active = matchState.selectedSquadBenchIdx === idx;
+                const isDup = isDuplicatePlayerName(p.name, 'BENCH', idx);
+                const sellVal = getPlayerSellValue(p);
+                const row = document.createElement('div');
+                row.className = `w-full px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+                    active ? 'bg-amber-500/25 border-amber-400 text-white' : 'bg-slate-800/80 border-white/10 text-slate-200'
+                }`;
+
+                const selectBtn = document.createElement('button');
+                selectBtn.type = 'button';
+                selectBtn.className = 'flex-1 text-left cursor-pointer';
+                selectBtn.innerHTML = `
+                    <div>
+                        <span class="font-bold text-amber-400 mr-1.5">${p.pos}</span>
+                        <span class="font-semibold">${p.name}</span>
+                        <span class="font-sport font-bold text-emerald-300 ml-1">${p.ovr}</span>
+                        ${isDup ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 font-bold text-[9px]">BỊ LẶP</span>' : ''}
+                        <span class="block text-[10px] text-cyan-300">${p.playStyle.badge}</span>
+                    </div>
+                `;
+                selectBtn.addEventListener('click', () => {
+                    matchState.selectedSquadBenchIdx = active ? null : idx;
+                    trySwapSquadPlayers();
+                    renderSquadSwapModal();
+                });
+
+                const quickSellBtn = document.createElement('button');
+                quickSellBtn.type = 'button';
+                quickSellBtn.className = 'shrink-0 bg-rose-600/90 hover:bg-rose-500 text-white font-sport font-bold text-[10px] px-2.5 py-1.5 rounded-lg cursor-pointer';
+                quickSellBtn.textContent = `Bán +${sellVal.toLocaleString()}`;
+                quickSellBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    benchSquadData.splice(idx, 1);
+                    coinsBalance += sellVal;
+                    if (matchState.selectedSquadBenchIdx === idx) matchState.selectedSquadBenchIdx = null;
+                    updateCoinsUI();
+                    renderStartingXIUI();
+                    renderSquadSwapModal();
+                    showToast('💸 ĐÃ BÁN CẦU THỦ', `Bán ${p.name} nhận +🪙 ${sellVal.toLocaleString()} Coins!`);
+                });
+
+                row.appendChild(selectBtn);
+                row.appendChild(quickSellBtn);
+                benchList.appendChild(row);
+            });
+        }
+
+        function trySwapSquadPlayers() {
+            if (matchState.selectedSquadXiIdx === null || matchState.selectedSquadBenchIdx === null) return;
+            const xiIdx = matchState.selectedSquadXiIdx;
+            const bIdx = matchState.selectedSquadBenchIdx;
+            const temp = homeSquadData[xiIdx];
+            homeSquadData[xiIdx] = benchSquadData[bIdx];
+            benchSquadData[bIdx] = temp;
+            matchState.selectedSquadXiIdx = null;
+            matchState.selectedSquadBenchIdx = null;
+            renderStartingXIUI();
+            showToast('🔄 ĐÃ ĐỔI VỊ TRÍ ĐỘI HÌNH', `${homeSquadData[xiIdx].name} đã vào đội hình chính!`);
+        }
+
+        function openInMatchSubModal() {
+            if (!matchState.isRunning) return;
+            matchState.selectedPitchSubIdx = null;
+            matchState.selectedBenchSubIdx = null;
+            const leftEl = document.getElementById('modal-subs-left');
+            if (leftEl) leftEl.textContent = String(matchState.subsRemaining);
+            renderInMatchSubLists();
+            const modal = document.getElementById('sub-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function renderInMatchSubLists() {
+            const pitchEl = document.getElementById('sub-pitch-list');
+            const benchEl = document.getElementById('sub-bench-list');
+            const summaryEl = document.getElementById('sub-summary-text');
+            if (!pitchEl || !benchEl) return;
+            pitchEl.innerHTML = '';
+            benchEl.innerHTML = '';
+
+            const homeFieldPlayers = players.filter((p) => p.team === 'HOME' && !p.sentOff);
+            homeFieldPlayers.forEach((p) => {
+                const isSel = matchState.selectedPitchSubIdx === p.squadIdx;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `w-full text-left px-3 py-2 rounded-xl border flex items-center justify-between text-xs cursor-pointer ${
+                    isSel ? 'bg-sky-500/25 border-sky-400 text-white' : 'bg-slate-800/80 border-white/10 text-slate-200 hover:bg-slate-800'
+                }`;
+                btn.innerHTML = `
+                    <div>
+                        <span class="font-bold text-sky-400 mr-1">${p.role}</span>
+                        <span class="font-semibold">${p.name}</span>
+                        <span class="text-[10px] text-amber-300 ml-1">OVR ${p.ovr}</span>
+                    </div>
+                    <span class="text-[10px] font-bold text-emerald-300">Stamina ${Math.round(p.stamina)}%</span>
+                `;
+                btn.addEventListener('click', () => {
+                    matchState.selectedPitchSubIdx = p.squadIdx;
+                    renderInMatchSubLists();
+                });
+                pitchEl.appendChild(btn);
+            });
+
+            benchSquadData.forEach((bp, idx) => {
+                const isSel = matchState.selectedBenchSubIdx === idx;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `w-full text-left px-3 py-2 rounded-xl border flex items-center justify-between text-xs cursor-pointer ${
+                    isSel ? 'bg-amber-500/25 border-amber-400 text-white' : 'bg-slate-800/80 border-white/10 text-slate-200 hover:bg-slate-800'
+                }`;
+                btn.innerHTML = `
+                    <div>
+                        <span class="font-bold text-amber-400 mr-1">${bp.pos}</span>
+                        <span class="font-semibold">${bp.name}</span>
+                        <span class="block text-[10px] text-cyan-300">${bp.playStyle.badge}</span>
+                    </div>
+                    <span class="font-sport font-extrabold text-sm text-amber-300">${bp.ovr}</span>
+                `;
+                btn.addEventListener('click', () => {
+                    matchState.selectedBenchSubIdx = idx;
+                    renderInMatchSubLists();
+                });
+                benchEl.appendChild(btn);
+            });
+
+            if (summaryEl) {
+                const outObj = matchState.selectedPitchSubIdx !== null ? homeSquadData[matchState.selectedPitchSubIdx] : null;
+                const inObj = matchState.selectedBenchSubIdx !== null ? benchSquadData[matchState.selectedBenchSubIdx] : null;
+                if (outObj && inObj) {
+                    summaryEl.innerHTML = `Ra sân: <span class="text-rose-300 font-bold">${outObj.name}</span> ➔ Vào sân: <span class="text-emerald-300 font-bold">${inObj.name} (${inObj.ovr})</span>`;
+                } else {
+                    summaryEl.textContent = 'Hãy chọn 1 cầu thủ trên sân và 1 cầu thủ dự bị.';
+                }
+            }
+        }
+
+        function confirmInMatchSubstitution() {
+            if (matchState.subsRemaining <= 0) {
+                showToast('🔁 HẾT LƯỢT THAY NGƯỜI', 'Bạn đã dùng hết 5 lượt thay người trong trận này.');
+                return;
+            }
+            if (matchState.selectedPitchSubIdx === null || matchState.selectedBenchSubIdx === null) {
+                showToast('⚠️ CHƯA ĐỦ LỰA CHỌN', 'Vui lòng chọn cả cầu thủ ra sân và cầu thủ vào sân.');
+                return;
+            }
+
+            const pitchIdx = matchState.selectedPitchSubIdx;
+            const benchIdx = matchState.selectedBenchSubIdx;
+            const outgoingData = homeSquadData[pitchIdx];
+            const incomingData = benchSquadData[benchIdx];
+
+            homeSquadData[pitchIdx] = { ...incomingData };
+            benchSquadData[benchIdx] = { ...outgoingData };
+            matchState.subsRemaining -= 1;
+
+            const hudLeft = document.getElementById('hud-subs-left');
+            if (hudLeft) hudLeft.textContent = String(matchState.subsRemaining);
+
+            const fieldObj = players.find((p) => p.team === 'HOME' && p.squadIdx === pitchIdx);
+            if (fieldObj) {
+                fieldObj.name = incomingData.name;
+                fieldObj.ovr = incomingData.ovr;
+                fieldObj.playStyle = incomingData.playStyle || PLAYSTYLES.QUICK_STEP;
+                fieldObj.stamina = 100;
+                fieldObj.injured = null;
+                if (controlledPlayer === fieldObj) {
+                    setControlledPlayer(fieldObj);
+                }
+            }
+
+            renderStartingXIUI();
+            document.getElementById('sub-modal')?.classList.add('hidden');
+            document.getElementById('sub-modal')?.classList.remove('flex');
+            showToast('🔁 THAY NGƯỜI THÀNH CÔNG', `${incomingData.name} (${incomingData.ovr}) vào sân thay ${outgoingData.name}!`);
+        }
+
+        // =========================================================================
+        // 3. CHẾ ĐỘ THI ĐẤU, MÔ PHỎNG 3D & PLAYSTYLES+
+        // =========================================================================
+        function setGameMode(modeKey, customOpponentName = null, customOpponentOvr = null) {
+            matchState.gameMode = modeKey;
+            const cfg = GAME_MODES[modeKey] || GAME_MODES.CUP;
+            matchState.opponentName = customOpponentName || cfg.oppName;
+            matchState.opponentOvr = customOpponentOvr || cfg.oppOvr;
+            matchState.gkControlActive = Boolean(cfg.isGkMode);
+
+            document.querySelectorAll('.gamemode-btn').forEach((btn) => {
+                const key = btn.getAttribute('data-gamemode');
+                if (key === modeKey) {
+                    btn.className = 'gamemode-btn action-btn bg-amber-500 text-slate-950 border border-amber-300 font-sport font-extrabold text-xs py-2.5 px-2 rounded-xl cursor-pointer';
+                } else {
+                    btn.className = 'gamemode-btn action-btn bg-slate-800 text-slate-200 border border-white/15 font-sport font-bold text-xs py-2.5 px-2 rounded-xl cursor-pointer';
+                }
+            });
+
+            const descEl = document.getElementById('selected-game-mode-desc');
+            if (descEl) {
+                descEl.textContent = customOpponentName
+                    ? `🤖 Đấu Giả Lập (Auto AI) với ${customOpponentName} (OVR ${matchState.opponentOvr})`
+                    : cfg.desc;
+            }
+            updateTournamentModeUI();
+        }
+
+        function updateTournamentModeUI() {
+            const round = TOURNAMENT_ROUNDS[matchState.tournamentRoundIndex % TOURNAMENT_ROUNDS.length];
+            const stageInfo = document.getElementById('tournament-stage-info');
+            const badge = document.getElementById('tournament-badge');
+            const stageBadge = document.getElementById('tournament-stage-badge');
+            const awayLabel = document.getElementById('away-team-label');
+
+            if (stageInfo) {
+                if (matchState.gameMode === 'CUP') {
+                    stageInfo.textContent = `Vòng hiện tại: ${round.name} (${matchState.tournamentRoundIndex + 1}/${TOURNAMENT_ROUNDS.length}) • 05:00`;
+                } else if (matchState.gameMode === 'GK_PRO') {
+                    stageInfo.textContent = '🧤 Thủ Môn Pro: Bạn trực tiếp điều khiển Thủ môn bay cứu thua • 05:00';
+                } else if (matchState.gameMode === 'APEX') {
+                    stageInfo.textContent = '👑 Đấu Đỉnh Cao: Bạn trực tiếp điều khiển vs OVR 113+ • 05:00';
+                } else if (matchState.gameMode === 'VS_ATTACK') {
+                    stageInfo.textContent = '⚡ Tấn Công Nhanh: Bạn trực tiếp dứt điểm 90 giây!';
+                } else if (matchState.gameMode === 'ONLINE_SIM') {
+                    stageInfo.textContent = `🤖 Đấu Giả Lập (Auto): ${matchState.opponentName} (OVR ${matchState.opponentOvr})`;
+                } else {
+                    stageInfo.textContent = 'Chế độ Giao hữu • Bạn trực tiếp điều khiển • 05:00';
+                }
+            }
+
+            if (badge) {
+                badge.textContent = matchState.gameMode === 'CUP' ? matchState.tournament.code : matchState.gameMode;
+            }
+            if (stageBadge) {
+                const labels = {
+                    CUP: round.name,
+                    FRIENDLY: 'GIAO HỮU',
+                    GK_PRO: 'THỦ MÔN PRO',
+                    APEX: 'ĐỈNH CAO',
+                    VS_ATTACK: 'TẤN CÔNG NHANH',
+                    ONLINE_SIM: 'GIẢ LẬP AUTO'
+                };
+                stageBadge.textContent = labels[matchState.gameMode] || round.name;
+            }
+            if (awayLabel) {
+                awayLabel.textContent = matchState.opponentName;
+            }
+            stadiumAds.forEach((mesh) => {
+                if (mesh && mesh.material) mesh.material.color.setHex(matchState.tournament.adColor);
+            });
+        }
+
+        function setPhonePlayMode(enabled) {
+            matchState.isPhonePlay = Boolean(enabled);
+            document.body.classList.toggle('phone-play-active', matchState.isPhonePlay);
+            const hudBtn = document.getElementById('btn-toggle-phone-play');
+            if (hudBtn) hudBtn.textContent = matchState.isPhonePlay ? '📱 Phone Play: BẬT' : '📱 Phone Play: TẮT';
+
+            const laptopBtn = document.getElementById('mode-laptop-btn');
+            const phoneBtn = document.getElementById('mode-phone-btn');
+            if (laptopBtn && phoneBtn) {
+                if (matchState.isPhonePlay) {
+                    phoneBtn.className = 'flex-1 py-1.5 px-2 rounded-xl font-sport font-bold text-[11px] bg-cyan-400 text-slate-950 cursor-pointer';
+                    laptopBtn.className = 'flex-1 py-1.5 px-2 rounded-xl font-sport font-bold text-[11px] bg-slate-800 text-slate-300 border border-white/15 cursor-pointer';
+                } else {
+                    laptopBtn.className = 'flex-1 py-1.5 px-2 rounded-xl font-sport font-bold text-[11px] bg-sky-500 text-slate-950 cursor-pointer';
+                    phoneBtn.className = 'flex-1 py-1.5 px-2 rounded-xl font-sport font-bold text-[11px] bg-slate-800 text-slate-300 border border-white/15 cursor-pointer';
+                }
+            }
+        }
+
+        function applyPerformanceSettings() {
+            if (!renderer) return;
+            const nativeDpr = window.devicePixelRatio || 1;
+            const targetDpr = matchState.isLiteMode
+                ? 0.75
+                : (matchState.isFullHD ? Math.max(1.5, Math.min(nativeDpr, 2)) : Math.min(nativeDpr, 1.25));
+            renderer.setPixelRatio(targetDpr);
+            renderer.shadowMap.enabled = !matchState.isLiteMode;
+            if (crowdGroup) crowdGroup.visible = !matchState.isLiteMode;
+        }
+
+        function init3DWorld() {
+            const canvas = document.getElementById('game-canvas');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x071324);
+            scene.fog = new THREE.FogExp2(0x071324, 0.0042);
+
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 360);
+            camera.position.set(0, 34, 54);
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.78);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+            dirLight.position.set(35, 65, 25);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            buildPitchAndGoals();
+            createBallMesh();
+            spawnTeamsAndReferee();
+            applyPerformanceSettings();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function buildPitchAndGoals() {
+            const pitchGeo = new THREE.BoxGeometry(108, 0.6, 72);
+            const pitchMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
+            const pitch = new THREE.Mesh(pitchGeo, pitchMat);
+            pitch.position.y = -0.3;
+            pitch.receiveShadow = true;
+            scene.add(pitch);
+
+            for (let i = -5; i <= 5; i++) {
+                if (Math.abs(i) % 2 === 1) {
+                    const stripe = new THREE.Mesh(
+                        new THREE.PlaneGeometry(9.5, 68),
+                        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 })
+                    );
+                    stripe.rotation.x = -Math.PI / 2;
+                    stripe.position.set(i * 9.5, 0.01, 0);
+                    stripe.receiveShadow = true;
+                    scene.add(stripe);
+                }
+            }
+
+            const lineMat = new THREE.LineBasicMaterial({ color: 0xf8fafc });
+            const borderPts = [
+                new THREE.Vector3(-52, 0.03, -34),
+                new THREE.Vector3(52, 0.03, -34),
+                new THREE.Vector3(52, 0.03, 34),
+                new THREE.Vector3(-52, 0.03, 34),
+                new THREE.Vector3(-52, 0.03, -34)
+            ];
+            scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(borderPts), lineMat));
+
+            scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(0, 0.03, -34),
+                new THREE.Vector3(0, 0.03, 34)
+            ]), lineMat));
+
+            const circlePts = [];
+            for (let a = 0; a <= 64; a++) {
+                const ang = (a / 64) * Math.PI * 2;
+                circlePts.push(new THREE.Vector3(Math.cos(ang) * 9.15, 0.03, Math.sin(ang) * 9.15));
+            }
+            scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(circlePts), lineMat));
+
+            const goalHalfWidth = 5.3;
+            const goalHeight = 3.4;
+            const goalDepth = 2.8;
+            [-52, 52].forEach((gx) => {
+                const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.3, roughness: 0.3 });
+                const leftPost = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, goalHeight, 12), postMat);
+                leftPost.position.set(gx, goalHeight / 2, -goalHalfWidth);
+                const rightPost = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, goalHeight, 12), postMat);
+                rightPost.position.set(gx, goalHeight / 2, goalHalfWidth);
+                const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, goalHalfWidth * 2 + 0.36, 12), postMat);
+                crossbar.rotation.x = Math.PI / 2;
+                crossbar.position.set(gx, goalHeight, 0);
+                scene.add(leftPost, rightPost, crossbar);
+
+                const netMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, wireframe: true, transparent: true, opacity: 0.38 });
+                const backNet = new THREE.Mesh(new THREE.BoxGeometry(goalDepth, goalHeight - 0.05, goalHalfWidth * 2), netMat);
+                backNet.position.set(gx + (gx < 0 ? -goalDepth / 2 : goalDepth / 2), goalHeight / 2, 0);
+                scene.add(backNet);
+            });
+
+            stadiumAds = [];
+            const adMat = new THREE.MeshStandardMaterial({ color: matchState.tournament.adColor, emissive: 0x0f172a });
+            const adFront = new THREE.Mesh(new THREE.BoxGeometry(96, 1.1, 0.4), adMat);
+            adFront.position.set(0, 0.55, 37);
+            const adBack = new THREE.Mesh(new THREE.BoxGeometry(96, 1.1, 0.4), adMat.clone());
+            adBack.position.set(0, 0.55, -37);
+            const adWest = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, 64), adMat.clone());
+            adWest.position.set(-56, 0.55, 0);
+            const adEast = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, 64), adMat.clone());
+            adEast.position.set(56, 0.55, 0);
+            scene.add(adFront, adBack, adWest, adEast);
+            stadiumAds.push(adFront, adBack, adWest, adEast);
+
+            crowdGroup = new THREE.Group();
+            const standMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+            const standTierMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
+
+            const standNorth = new THREE.Mesh(new THREE.BoxGeometry(126, 13, 11), standMat);
+            standNorth.position.set(0, 6.2, -45.5);
+            const standNorthRoof = new THREE.Mesh(new THREE.BoxGeometry(128, 0.8, 13), standTierMat);
+            standNorthRoof.position.set(0, 13.5, -45);
+
+            const standSouth = new THREE.Mesh(new THREE.BoxGeometry(126, 13, 11), standMat);
+            standSouth.position.set(0, 6.2, 45.5);
+            const standSouthRoof = new THREE.Mesh(new THREE.BoxGeometry(128, 0.8, 13), standTierMat);
+            standSouthRoof.position.set(0, 13.5, 45);
+
+            const standWest = new THREE.Mesh(new THREE.BoxGeometry(11, 13, 82), standMat);
+            standWest.position.set(-64.5, 6.2, 0);
+            const standWestRoof = new THREE.Mesh(new THREE.BoxGeometry(13, 0.8, 84), standTierMat);
+            standWestRoof.position.set(-64, 13.5, 0);
+
+            const standEast = new THREE.Mesh(new THREE.BoxGeometry(11, 13, 82), standMat);
+            standEast.position.set(64.5, 6.2, 0);
+            const standEastRoof = new THREE.Mesh(new THREE.BoxGeometry(13, 0.8, 84), standTierMat);
+            standEastRoof.position.set(64, 13.5, 0);
+
+            crowdGroup.add(
+                standNorth, standNorthRoof,
+                standSouth, standSouthRoof,
+                standWest, standWestRoof,
+                standEast, standEastRoof
+            );
+
+            const towerMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+            const lampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            [[-63, -44], [63, -44], [-63, 44], [63, 44]].forEach(([tx, tz]) => {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 22, 10), towerMat);
+                pole.position.set(tx, 11, tz);
+                const lampPanel = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.8, 1.2), lampMat);
+                lampPanel.position.set(tx, 22, tz);
+                lampPanel.lookAt(0, 0, 0);
+                crowdGroup.add(pole, lampPanel);
+            });
+
+            const fanColors = [0x38bdf8, 0xf43f5e, 0xfacc15, 0x4ade80, 0xc084fc, 0xf97316];
+            const fanGeo = new THREE.BoxGeometry(0.72, 1.1, 0.72);
+            for (let i = 0; i < 160; i++) {
+                const fanMat = new THREE.MeshStandardMaterial({ color: fanColors[i % fanColors.length] });
+                const fan = new THREE.Mesh(fanGeo, fanMat);
+                const side = i % 2 === 0 ? -1 : 1;
+                const fx = ((i * 19) % 116) - 58;
+                const fz = side * (41.2 + ((i * 7) % 6));
+                const fy = 12.8 + Math.floor((i % 28) / 14) * 0.4;
+                fan.position.set(fx, fy, fz);
+                crowdGroup.add(fan);
+            }
+            for (let j = 0; j < 110; j++) {
+                const fanMat = new THREE.MeshStandardMaterial({ color: fanColors[(j + 2) % fanColors.length] });
+                const fan = new THREE.Mesh(fanGeo, fanMat);
+                const side = j % 2 === 0 ? -1 : 1;
+                const fx = side * (60.2 + ((j * 5) % 6));
+                const fz = ((j * 17) % 76) - 38;
+                const fy = 12.8 + Math.floor((j % 22) / 11) * 0.4;
+                fan.position.set(fx, fy, fz);
+                crowdGroup.add(fan);
+            }
+            scene.add(crowdGroup);
+        }
+
+        function createBallMesh() {
+            ballGroup = new THREE.Group();
+            const ballGeo = new THREE.SphereGeometry(ballPhysics.radius, 20, 20);
+            const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.1 });
+            ballMesh = new THREE.Mesh(ballGeo, ballMat);
+            ballMesh.castShadow = true;
+            ballGroup.add(ballMesh);
+
+            const patchGeo = new THREE.CircleGeometry(0.16, 5);
+            const patchMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, side: THREE.DoubleSide });
+            const patch = new THREE.Mesh(patchGeo, patchMat);
+            patch.position.set(0, 0, ballPhysics.radius + 0.01);
+            ballGroup.add(patch);
+
+            ballGroup.position.copy(ballPhysics.pos);
+            scene.add(ballGroup);
+        }
+
+        function createCharacterMesh(jerseyHex, isRef = false) {
+            const root = new THREE.Group();
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c29b, roughness: 0.6 });
+            const kitMat = new THREE.MeshStandardMaterial({ color: jerseyHex, roughness: 0.5 });
+            const shortMat = new THREE.MeshStandardMaterial({ color: isRef ? 0x0f172a : 0x1e293b, roughness: 0.6 });
+            const bootMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.4 });
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.1, 0.48), kitMat);
+            torso.position.y = 1.65;
+            torso.castShadow = true;
+            root.add(torso);
+
+            const shorts = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.45, 0.46), shortMat);
+            shorts.position.y = 0.95;
+            root.add(shorts);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), skinMat);
+            head.position.y = 2.55;
+            head.castShadow = true;
+            root.add(head);
+
+            const leftArm = new THREE.Group();
+            leftArm.position.set(-0.56, 2.1, 0);
+            const lArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.82, 0.24), skinMat);
+            lArmMesh.position.y = -0.35;
+            leftArm.add(lArmMesh);
+            root.add(leftArm);
+
+            const rightArm = new THREE.Group();
+            rightArm.position.set(0.56, 2.1, 0);
+            const rArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.82, 0.24), skinMat);
+            rArmMesh.position.y = -0.35;
+            rightArm.add(rArmMesh);
+            root.add(rightArm);
+
+            const leftLeg = new THREE.Group();
+            leftLeg.position.set(-0.22, 0.78, 0);
+            const lLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.28), skinMat);
+            lLegMesh.position.y = -0.34;
+            const lBoot = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.46), bootMat);
+            lBoot.position.set(0, -0.7, 0.08);
+            leftLeg.add(lLegMesh, lBoot);
+            root.add(leftLeg);
+
+            const rightLeg = new THREE.Group();
+            rightLeg.position.set(0.22, 0.78, 0);
+            const rLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.28), skinMat);
+            rLegMesh.position.y = -0.34;
+            const rBoot = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.46), bootMat);
+            rBoot.position.set(0, -0.7, 0.08);
+            rightLeg.add(rLegMesh, rBoot);
+            root.add(rightLeg);
+
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.75, 1.15, 32),
+                new THREE.MeshBasicMaterial({ color: 0x00f2ff, side: THREE.DoubleSide })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.06;
+            ring.visible = false;
+            root.add(ring);
+
+            const arrowMarker = new THREE.Mesh(
+                new THREE.ConeGeometry(0.28, 0.55, 4),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+            );
+            arrowMarker.rotation.x = Math.PI;
+            arrowMarker.position.y = 3.35;
+            arrowMarker.visible = false;
+            root.add(arrowMarker);
+
+            return { root, leftArm, rightArm, leftLeg, rightLeg, ring, arrowMarker };
+        }
+
+        function spawnTeamsAndReferee() {
+            players.forEach((p) => scene.remove(p.rig.root));
+            players = [];
+            if (refereeObj) scene.remove(refereeObj.rig.root);
+
+            const slots = FORMATIONS[matchState.formation] || FORMATIONS['4-3-3'];
+            slots.forEach((slot, idx) => {
+                const squadInfo = homeSquadData[idx % homeSquadData.length];
+                const isIcon113 = squadInfo.ovr >= 113;
+                const homeRig = createCharacterMesh(slot.role === 'GK' ? 0xfacc15 : (isIcon113 ? 0xf59e0b : 0x2563eb), false);
+                homeRig.root.position.set(slot.x, 0, slot.z);
+                scene.add(homeRig.root);
+                players.push({
+                    id: `H_${idx}`,
+                    squadIdx: idx,
+                    team: 'HOME',
+                    role: slot.role,
+                    name: squadInfo.name,
+                    ovr: squadInfo.ovr,
+                    playStyle: squadInfo.playStyle || PLAYSTYLES.QUICK_STEP,
+                    baseX: slot.x,
+                    baseZ: slot.z,
+                    vel: new THREE.Vector3(),
+                    stamina: 100,
+                    cards: { yellow: 0, red: 0 },
+                    sentOff: false,
+                    injured: null,
+                    diveTimer: 0,
+                    tackleCooldown: 0,
+                    animPhase: idx * 0.7,
+                    rig: homeRig
+                });
+
+                const star = OVER_113_STARS[idx % OVER_113_STARS.length];
+                const isEliteMode = matchState.gameMode === 'APEX' || matchState.gameMode === 'ONLINE_SIM';
+                const awayRig = createCharacterMesh(slot.role === 'GK' ? 0x4ade80 : 0xe11d48, false);
+                awayRig.root.position.set(-slot.x, 0, -slot.z);
+                awayRig.root.rotation.y = Math.PI;
+                scene.add(awayRig.root);
+                players.push({
+                    id: `A_${idx}`,
+                    squadIdx: idx,
+                    team: 'AWAY',
+                    role: slot.role,
+                    name: isEliteMode && idx >= 6 ? star.shortName : `XI #${idx + 1}`,
+                    ovr: isEliteMode ? Math.max(109, star.ovr) : 87,
+                    playStyle: isEliteMode ? star.playStyle : PLAYSTYLE_LIST[idx % PLAYSTYLE_LIST.length],
+                    baseX: -slot.x,
+                    baseZ: -slot.z,
+                    vel: new THREE.Vector3(),
+                    stamina: 100,
+                    cards: { yellow: 0, red: 0 },
+                    sentOff: false,
+                    injured: null,
+                    diveTimer: 0,
+                    tackleCooldown: 0,
+                    animPhase: idx * 0.9,
+                    rig: awayRig
+                });
+            });
+
+            const refRig = createCharacterMesh(0xa3e635, true);
+            refRig.root.position.set(-8, 0, -10);
+            scene.add(refRig.root);
+            refereeObj = { pos: new THREE.Vector3(-8, 0, -10), rig: refRig };
+
+            const defaultCtrl = matchState.gkControlActive
+                ? players.find((p) => p.team === 'HOME' && p.role === 'GK')
+                : (players.find((p) => p.team === 'HOME' && p.role !== 'GK') || players[0]);
+            setControlledPlayer(defaultCtrl);
+        }
+
+        function setControlledPlayer(player) {
+            if (!player || player.sentOff) return;
+            if (controlledPlayer && controlledPlayer.rig) {
+                controlledPlayer.rig.ring.visible = false;
+                if (controlledPlayer.rig.arrowMarker) controlledPlayer.rig.arrowMarker.visible = false;
+            }
+            controlledPlayer = player;
+            matchState.gkControlActive = player.role === 'GK';
+            updateGkToggleButtonUI();
+
+            if (controlledPlayer.rig) {
+                controlledPlayer.rig.ring.visible = true;
+                if (controlledPlayer.rig.arrowMarker) controlledPlayer.rig.arrowMarker.visible = true;
+            }
+            const nameEl = document.getElementById('active-player-name');
+            if (nameEl) {
+                const psBadge = player.playStyle ? player.playStyle.badge : '';
+                nameEl.textContent = `[${player.role}] ${player.name} (${player.ovr}) • ${psBadge}`;
+            }
+        }
+
+        function updateGkToggleButtonUI() {
+            const btn = document.getElementById('btn-toggle-gk');
+            if (!btn) return;
+            btn.textContent = matchState.gkControlActive ? '🧤 Thủ môn: BẬT' : '🧤 Thủ môn: TẮT';
+        }
+
+        function toggleGoalkeeperControl() {
+            const homeGk = players.find((p) => p.team === 'HOME' && p.role === 'GK' && !p.sentOff);
+            if (!homeGk) return;
+            if (controlledPlayer && controlledPlayer.role === 'GK') {
+                const outfield = players.find((p) => p.team === 'HOME' && p.role !== 'GK' && !p.sentOff);
+                if (outfield) {
+                    setControlledPlayer(outfield);
+                    matchState.cameraMode = 0;
+                    document.getElementById('btn-camera-mode').textContent = CAMERA_LABELS[0];
+                    showToast('⚽ ĐỔI SANG CẦU THỦ', `Bạn đang điều khiển ${outfield.name}`);
+                }
+            } else {
+                setControlledPlayer(homeGk);
+                matchState.cameraMode = 3;
+                document.getElementById('btn-camera-mode').textContent = CAMERA_LABELS[3];
+                showToast('🧤 ĐIỀU KHIỂN THỦ MÔN!', `Dùng WASD/Joystick di chuyển khung gỗ & [F] bay người cứu thua!`);
+            }
+        }
+
+        function updateTimerDisplay() {
+            const sec = Math.max(0, Math.floor(matchState.remainingSeconds));
+            const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+            const ss = String(sec % 60).padStart(2, '0');
+            const timerEl = document.getElementById('match-timer');
+            if (timerEl) timerEl.textContent = `${mm}:${ss}`;
+
+            const addedEl = document.getElementById('added-time-label');
+            if (addedEl && matchState.addedSeconds > 0) {
+                addedEl.classList.remove('hidden');
+                const am = Math.floor(matchState.addedSeconds / 60);
+                const as = matchState.addedSeconds % 60;
+                addedEl.textContent = `+${am}:${String(as).padStart(2, '0')}`;
+            }
+        }
+
+        function addExtraMatchTime(extraSec = 300) {
+            matchState.remainingSeconds += extraSec;
+            matchState.addedSeconds += extraSec;
+            updateTimerDisplay();
+            showToast('⏱️ ĐÃ THÊM THỜI GIAN', `Bù giờ thêm +${Math.floor(extraSec / 60)}:00 phút thi đấu!`);
+        }
+
+        function updateScoreboard() {
+            const hEl = document.getElementById('score-home');
+            const aEl = document.getElementById('score-away');
+            if (hEl) hEl.textContent = String(matchState.scoreHome);
+            if (aEl) aEl.textContent = String(matchState.scoreAway);
+        }
+
+        function updateCardsSummaryUI() {
+            const hBadge = document.getElementById('cards-home-badge');
+            const aBadge = document.getElementById('cards-away-badge');
+            if (hBadge) hBadge.textContent = `🟨${matchState.cardsHome.yellow} 🟥${matchState.cardsHome.red}`;
+            if (aBadge) aBadge.textContent = `🟨${matchState.cardsAway.yellow} 🟥${matchState.cardsAway.red}`;
+        }
+
+        function releaseShot(isCurve = false) {
+            const shooter = matchState.ballOwner && matchState.ballOwner.team === 'HOME'
+                ? matchState.ballOwner
+                : controlledPlayer;
+            if (!shooter || shooter.sentOff) return;
+
+            const distToBall = shooter.rig.root.position.distanceTo(ballPhysics.pos);
+            if (matchState.ballOwner !== shooter && distToBall > 5.8 && matchState.setPieceMode !== 'PENALTY' && matchState.setPieceMode !== 'THROW_IN') {
+                return;
+            }
+
+            if (matchState.ballOwner !== shooter && distToBall <= 5.8 && matchState.setPieceMode !== 'THROW_IN') {
+                const fwdX = Math.sin(shooter.rig.root.rotation.y);
+                const fwdZ = Math.cos(shooter.rig.root.rotation.y);
+                ballPhysics.pos.x = shooter.rig.root.position.x + fwdX * 0.9;
+                ballPhysics.pos.z = shooter.rig.root.position.z + fwdZ * 0.9;
+                ballPhysics.pos.y = ballPhysics.radius;
+            }
+
+            const ps = shooter.playStyle || PLAYSTYLES.POWER_SHOT;
+            const ovrBonus = 1 + Math.max(0, (shooter.ovr - 85) * 0.006);
+            const targetZ = isCurve
+                ? (ballPhysics.pos.z >= 0 ? -3.4 - Math.random() * 1.4 : 3.4 + Math.random() * 1.4)
+                : (Math.random() - 0.5) * 8.4;
+            const targetY = isCurve ? (1.5 + Math.random() * 1.4) : (0.9 + Math.random() * 1.9);
+            const aimVec = new THREE.Vector3(52 - ballPhysics.pos.x, targetY, targetZ - ballPhysics.pos.z).normalize();
+
+            const speed = (isCurve ? 35 : 38) * ps.shotMult * ovrBonus;
+            ballPhysics.vel.copy(aimVec.multiplyScalar(speed));
+            ballPhysics.vel.y = isCurve ? Math.max(4.6, ballPhysics.vel.y) : Math.max(3.5, ballPhysics.vel.y);
+            const curveSign = targetZ < ballPhysics.pos.z ? -1 : 1;
+            ballPhysics.spinZ = isCurve ? curveSign * 18 * Math.max(1.1, ps.curveMult) : 0;
+
+            matchState.ballOwner = null;
+            matchState.ballPickupCooldown = 0.30;
+            matchState.opponentPickupCooldown = 0.28;
+            matchState.lastTouchTeam = 'HOME';
+            matchState.setPieceMode = null;
+
+            shooter.rig.rightLeg.rotation.x = -1.1;
+            showToast(
+                isCurve ? `🌀 ${ps.badge} CỨA LÒNG!` : `⚽ ${ps.badge} DỨT ĐIỂM!`,
+                `${shooter.name} (OVR ${shooter.ovr}) tung cú sút về khung thành!`
+            );
+        }
+
+        function performPass(mode = 'LOW') {
+            const passer = matchState.ballOwner && matchState.ballOwner.team === 'HOME'
+                ? matchState.ballOwner
+                : controlledPlayer;
+            if (!passer || passer.sentOff) return;
+
+            const isThrowIn = matchState.setPieceMode === 'THROW_IN' && matchState.setPieceTeam === 'HOME';
+            const distToBall = passer.rig.root.position.distanceTo(ballPhysics.pos);
+            if (!isThrowIn && matchState.ballOwner !== passer && distToBall > 4.2) return;
+
+            const teammates = players.filter((p) => p.team === 'HOME' && p.id !== passer.id && !p.sentOff && p.injured !== 'SEVERE');
+            if (teammates.length === 0) return;
+
+            const opponents = players.filter((p) => p.team === 'AWAY' && !p.sentOff);
+
+            // Chấm điểm từng đồng đội để chọn đường chuyền thoáng nhất, tránh bị cầu thủ đối thủ chắn ngay sát tuyến chuyền
+            let bestTarget = teammates[0];
+            let bestScore = Infinity;
+            teammates.forEach((tm) => {
+                const tPos = tm.rig.root.position;
+                const pPos = passer.rig.root.position;
+                const dx = tPos.x - pPos.x;
+                const dz = tPos.z - pPos.z;
+                const d = Math.hypot(dx, dz);
+
+                let lanePenalty = 0;
+                const segLenSq = Math.max(0.01, dx * dx + dz * dz);
+                opponents.forEach((opp) => {
+                    const oPos = opp.rig.root.position;
+                    const proj = Math.max(0.1, Math.min(0.92, ((oPos.x - pPos.x) * dx + (oPos.z - pPos.z) * dz) / segLenSq));
+                    const closestX = pPos.x + dx * proj;
+                    const closestZ = pPos.z + dz * proj;
+                    const distLaneToOpp = Math.hypot(oPos.x - closestX, oPos.z - closestZ);
+                    const distOppToTarget = Math.hypot(oPos.x - tPos.x, oPos.z - tPos.z);
+
+                    if (distLaneToOpp < 3.6) {
+                        lanePenalty += (3.6 - distLaneToOpp) * 7.5;
+                    }
+                    if (distOppToTarget < 4.5) {
+                        lanePenalty += (4.5 - distOppToTarget) * 4.5;
+                    }
+                });
+
+                const forwardBonus = mode === 'THROUGH' ? (dx > 0 ? -9 : 14) : (dx > -4 ? -3 : 6);
+                const distancePenalty = Math.abs(d - 18) * 0.25;
+                const score = d * 0.45 + lanePenalty + forwardBonus + distancePenalty;
+
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestTarget = tm;
+                }
+            });
+
+            const ps = passer.playStyle || PLAYSTYLES.PINGED_PASS;
+            if (isThrowIn) {
+                ballPhysics.pos.set(passer.rig.root.position.x, 1.85, passer.rig.root.position.z);
+                passer.rig.leftArm.rotation.x = -2.3;
+                passer.rig.rightArm.rotation.x = -2.3;
+                setTimeout(() => {
+                    if (passer && passer.rig) {
+                        passer.rig.leftArm.rotation.x = 0;
+                        passer.rig.rightArm.rotation.x = 0;
+                    }
+                }, 320);
+                matchState.setPieceMode = null;
+                showToast('👐 NÉM BIÊN THÀNH CÔNG!', `${passer.name} ném biên chuẩn xác cho ${bestTarget.name}!`);
+            }
+
+            const leadFactor = mode === 'THROUGH' ? 0.35 : 0.16;
+            const leadPos = bestTarget.rig.root.position.clone().addScaledVector(bestTarget.vel, leadFactor);
+            leadPos.x = Math.max(-48, Math.min(48, leadPos.x));
+            leadPos.z = Math.max(-30, Math.min(30, leadPos.z));
+
+            const dir = leadPos.sub(ballPhysics.pos);
+            const dist = Math.max(1, dir.length());
+            dir.normalize();
+
+            const speed = (mode === 'THROUGH' ? 26 : (mode === 'LOB' ? 23 : 22)) * ps.passMult;
+            ballPhysics.vel.x = dir.x * speed;
+            ballPhysics.vel.z = dir.z * speed;
+            ballPhysics.vel.y = isThrowIn ? Math.min(8.5, 2.8 + dist * 0.14) : (mode === 'LOB' ? Math.min(10.5, 3.4 + dist * 0.15) : 0.9);
+            ballPhysics.spinZ = 0;
+
+            matchState.ballOwner = null;
+            matchState.ballPickupCooldown = 0.20;
+            matchState.opponentPickupCooldown = 0.42;
+            matchState.lastTouchTeam = 'HOME';
+            setControlledPlayer(bestTarget);
+        }
+
+        function performSlideTackle() {
+            const tackler = controlledPlayer;
+            if (!tackler || tackler.sentOff || tackler.tackleCooldown > 0) return;
+
+            if (tackler.role === 'GK') {
+                tackler.tackleCooldown = 0.75;
+                tackler.diveTimer = 0.65;
+                const diveDirZ = ballPhysics.pos.z >= tackler.rig.root.position.z ? 1 : -1;
+                tackler.rig.root.rotation.z = diveDirZ > 0 ? -1.05 : 1.05;
+                tackler.vel.z = diveDirZ * 14.5;
+
+                const distToBall = tackler.rig.root.position.distanceTo(ballPhysics.pos);
+                if (distToBall < 4.5 && ballPhysics.pos.y < 3.4) {
+                    matchState.ballOwner = tackler;
+                    matchState.lastTouchTeam = 'HOME';
+                    matchState.ballPickupCooldown = 0.45;
+                    ballPhysics.vel.set(0, 0, 0);
+                    showToast('🧤 SIÊU PHẨM CỨU THUA!', `${tackler.name} bay người ôm gọn trái bóng!`);
+                } else {
+                    showToast('🧤 BAY NGƯỜI CẢN PHÁ!', `${tackler.name} đổ người khép góc sút!`);
+                }
+                return;
+            }
+
+            tackler.tackleCooldown = 1.0;
+            tackler.rig.root.rotation.x = -0.55;
+            setTimeout(() => {
+                if (tackler && tackler.rig) tackler.rig.root.rotation.x = 0;
+            }, 350);
+
+            const forward = new THREE.Vector3(Math.sin(tackler.rig.root.rotation.y), 0, Math.cos(tackler.rig.root.rotation.y));
+            tackler.vel.copy(forward.multiplyScalar(16));
+
+            if (tackler.rig.root.position.distanceTo(ballPhysics.pos) < 3.3) {
+                matchState.ballOwner = tackler;
+                matchState.lastTouchTeam = 'HOME';
+                ballPhysics.vel.set(0, 2, 0);
+                showToast('🦵 XOẠC BÓNG CHÍNH XÁC!', `${tackler.name} giành lại quyền kiểm soát bóng!`);
+                return;
+            }
+
+            const rival = players.find((p) => p.team === 'AWAY' && !p.sentOff && p.rig.root.position.distanceTo(tackler.rig.root.position) < 2.2);
+            if (rival) {
+                const isSevereFoul = Math.random() < 0.22;
+                if (isSevereFoul) {
+                    matchState.cardsHome.red += 1;
+                    tackler.sentOff = true;
+                    tackler.rig.root.visible = false;
+                    rival.injured = 'SEVERE';
+                    updateCardsSummaryUI();
+                    showRefereeCall('🟥 THẺ ĐỎ TRỰC TIẾP!', `${tackler.name} phạm lỗi nguy hiểm với ${rival.name}!`);
+                } else {
+                    matchState.cardsHome.yellow += 1;
+                    rival.injured = 'MINOR';
+                    updateCardsSummaryUI();
+                    showRefereeCall('🟨 THẺ VÀNG CẢNH CÁO', `Trọng tài rút thẻ vàng cho ${tackler.name}.`);
+                }
+            }
+        }
+
+        function switchToNearestPlayer() {
+            const candidates = players.filter((p) => p.team === 'HOME' && p.role !== 'GK' && !p.sentOff && p.id !== (controlledPlayer && controlledPlayer.id));
+            if (candidates.length === 0) return;
+            candidates.sort((a, b) => a.rig.root.position.distanceTo(ballPhysics.pos) - b.rig.root.position.distanceTo(ballPhysics.pos));
+            setControlledPlayer(candidates[0]);
+        }
+
+        function setupPenaltyKick(team = 'HOME') {
+            matchState.setPieceMode = 'PENALTY';
+            matchState.setPieceTeam = team;
+            matchState.ballOwner = null;
+            ballPhysics.pos.set(team === 'HOME' ? 41 : -41, 0.45, 0);
+            ballPhysics.vel.set(0, 0, 0);
+            ballPhysics.spinZ = 0;
+
+            const taker = players.find((p) => p.team === team && p.role !== 'GK' && !p.sentOff) || players[0];
+            taker.rig.root.position.set(team === 'HOME' ? 37.5 : -37.5, 0, 0);
+            if (team === 'HOME') setControlledPlayer(taker);
+        }
+
+        function setupVSAttackSituation() {
+            matchState.vsAttackWave += 1;
+            matchState.setPieceMode = null;
+            matchState.ballOwner = null;
+            ballPhysics.pos.set(26, 0.45, (Math.random() - 0.5) * 14);
+            ballPhysics.vel.set(0, 0, 0);
+            ballPhysics.spinZ = 0;
+
+            const striker = players.find((p) => p.team === 'HOME' && (p.role === 'ST' || p.role === 'LW' || p.role === 'RW') && !p.sentOff)
+                || players.find((p) => p.team === 'HOME' && p.role !== 'GK' && !p.sentOff);
+            if (striker) {
+                striker.rig.root.position.set(ballPhysics.pos.x - 1.5, 0, ballPhysics.pos.z);
+                striker.vel.set(0, 0, 0);
+                setControlledPlayer(striker);
+            }
+            showToast('⚡ TẤN CÔNG NHANH!', `Tình huống tấn công #${matchState.vsAttackWave} - Dứt điểm ngay!`);
+        }
+
+        function pauseForSetPiece(message, subMessage, kickPos, team, mode = 'SET_PIECE') {
+            if (matchState.gameMode === 'VS_ATTACK') {
+                setupVSAttackSituation();
+                return;
+            }
+            ballPhysics.pos.set(kickPos.x, 0.45, kickPos.z);
+            ballPhysics.vel.set(0, 0, 0);
+            ballPhysics.spinZ = 0;
+            matchState.ballOwner = null;
+            matchState.lastTouchTeam = team;
+            matchState.setPieceMode = mode;
+            matchState.setPieceTeam = team;
+
+            const isSimMode = Boolean((GAME_MODES[matchState.gameMode] || {}).isSim);
+            if (mode === 'THROW_IN' && team === 'HOME' && !isSimMode) {
+                const candidates = players.filter((p) => p.team === 'HOME' && p.role !== 'GK' && !p.sentOff);
+                candidates.sort((a, b) => a.rig.root.position.distanceTo(ballPhysics.pos) - b.rig.root.position.distanceTo(ballPhysics.pos));
+                const thrower = candidates[0];
+                if (thrower) {
+                    const edgeZ = kickPos.z >= 0 ? 34.4 : -34.4;
+                    thrower.rig.root.position.set(kickPos.x, 0, edgeZ);
+                    thrower.vel.set(0, 0, 0);
+                    setControlledPlayer(thrower);
+                    ballPhysics.pos.set(kickPos.x, 1.8, edgeZ);
+                }
+                matchState.pauseUntil = 0;
+                showRefereeCall(message, 'Nhấn [X / C / V] hoặc nút Chuyền / Tạt để ném biên ngay!', 2400);
+                return;
+            }
+
+            matchState.pauseUntil = performance.now() + 900;
+            showRefereeCall(message, subMessage, 1600);
+        }
+
+        function resetKickoff(scoringTeam) {
+            if (scoringTeam) {
+                showToast('⚽ VÀOOOOOO!', `${scoringTeam === 'HOME' ? matchState.teamName : matchState.opponentName} ghi bàn!`);
+            }
+
+            if (matchState.gameMode === 'VS_ATTACK') {
+                setupVSAttackSituation();
+                return;
+            }
+
+            ballPhysics.pos.set(0, 0.45, 0);
+            ballPhysics.vel.set(0, 0, 0);
+            ballPhysics.spinZ = 0;
+            matchState.ballOwner = null;
+            matchState.pauseUntil = performance.now() + 1100;
+
+            const slots = FORMATIONS[matchState.formation] || FORMATIONS['4-3-3'];
+            players.forEach((p, i) => {
+                if (p.sentOff) return;
+                const slot = slots[i % slots.length];
+                if (p.team === 'HOME') {
+                    p.rig.root.position.set(slot.x * 0.85, 0, slot.z);
+                } else {
+                    p.rig.root.position.set(-slot.x * 0.85, 0, -slot.z);
+                }
+                p.vel.set(0, 0, 0);
+            });
+        }
+
+        function checkFootballRules() {
+            if (performance.now() < matchState.pauseUntil) return;
+
+            if (Math.abs(ballPhysics.pos.z) < 5.35 && ballPhysics.pos.y < 3.5) {
+                if (ballPhysics.pos.x > 52.1) {
+                    matchState.scoreHome += 1;
+                    updateScoreboard();
+                    resetKickoff('HOME');
+                    return;
+                }
+                if (ballPhysics.pos.x < -52.1) {
+                    matchState.scoreAway += 1;
+                    updateScoreboard();
+                    resetKickoff('AWAY');
+                    return;
+                }
+            }
+
+            if (Math.abs(ballPhysics.pos.x) > 53.5) {
+                const isHomeAttack = ballPhysics.pos.x > 53.5;
+                const kickTeam = matchState.lastTouchTeam === 'HOME' ? 'AWAY' : 'HOME';
+                const gx = isHomeAttack ? 48 : -48;
+                const gz = ballPhysics.pos.z >= 0 ? 28 : -28;
+                pauseForSetPiece(
+                    '🚩 PHẠT GÓC / PHÁT BÓNG LÊN',
+                    `Bóng hết biên ngang (${kickTeam === 'HOME' ? matchState.teamName : matchState.opponentName} hưởng bóng).`,
+                    { x: gx, z: gz },
+                    kickTeam,
+                    'CORNER_OR_GOAL_KICK'
+                );
+            } else if (Math.abs(ballPhysics.pos.z) > 35.2) {
+                const kickTeam = matchState.lastTouchTeam === 'HOME' ? 'AWAY' : 'HOME';
+                const clampedZ = ballPhysics.pos.z > 0 ? 33.8 : -33.8;
+                const clampedX = Math.max(-46, Math.min(46, ballPhysics.pos.x));
+                pauseForSetPiece(
+                    '👐 NÉM BIÊN',
+                    `${kickTeam === 'HOME' ? matchState.teamName : matchState.opponentName} thực hiện quả ném biên.`,
+                    { x: clampedX, z: clampedZ },
+                    kickTeam,
+                    'THROW_IN'
+                );
+            }
+        }
+
+        function updateBallPhysics(dt) {
+            if (matchState.ballPickupCooldown > 0) {
+                matchState.ballPickupCooldown = Math.max(0, matchState.ballPickupCooldown - dt);
+            }
+            if (matchState.opponentPickupCooldown > 0) {
+                matchState.opponentPickupCooldown = Math.max(0, matchState.opponentPickupCooldown - dt);
+            }
+
+            if (matchState.setPieceMode === 'THROW_IN') {
+                const isSimMode = Boolean((GAME_MODES[matchState.gameMode] || {}).isSim);
+                if (matchState.setPieceTeam === 'AWAY' || isSimMode) {
+                    const sender = players.find((p) => p.team === matchState.setPieceTeam && p.role !== 'GK' && !p.sentOff);
+                    const receiver = players.find((p) => p.team === matchState.setPieceTeam && p !== sender && !p.sentOff);
+                    if (sender && receiver) {
+                        const dir = receiver.rig.root.position.clone().sub(ballPhysics.pos).setY(0).normalize();
+                        ballPhysics.vel.set(dir.x * 20, 4.5, dir.z * 20);
+                        ballPhysics.spinZ = 0;
+                        matchState.lastTouchTeam = matchState.setPieceTeam;
+                        matchState.ballPickupCooldown = 0.25;
+                        matchState.setPieceMode = null;
+                        if (matchState.setPieceTeam === 'HOME' && isSimMode) setControlledPlayer(receiver);
+                    }
+                    ballGroup.position.copy(ballPhysics.pos);
+                    return;
+                }
+                ballGroup.position.copy(ballPhysics.pos);
+                return;
+            }
+
+            if (matchState.ballOwner) {
+                const owner = matchState.ballOwner;
+                if (owner.sentOff) {
+                    matchState.ballOwner = null;
+                    return;
+                }
+                const fwdX = Math.sin(owner.rig.root.rotation.y);
+                const fwdZ = Math.cos(owner.rig.root.rotation.y);
+                ballPhysics.pos.x = owner.rig.root.position.x + fwdX * 0.95;
+                ballPhysics.pos.z = owner.rig.root.position.z + fwdZ * 0.95;
+                ballPhysics.pos.y = ballPhysics.radius;
+                ballPhysics.vel.set(owner.vel.x, 0, owner.vel.z);
+                ballGroup.position.copy(ballPhysics.pos);
+                ballGroup.rotation.z -= owner.vel.length() * dt * 1.4;
+                return;
+            }
+
+            ballPhysics.vel.y -= 19.6 * dt;
+            if (Math.abs(ballPhysics.spinZ) > 0.1) {
+                const perpX = -ballPhysics.vel.z;
+                const perpZ = ballPhysics.vel.x;
+                ballPhysics.vel.x += perpX * ballPhysics.spinZ * 0.015 * dt;
+                ballPhysics.vel.z += perpZ * ballPhysics.spinZ * 0.015 * dt;
+                ballPhysics.spinZ *= Math.pow(0.45, dt);
+            }
+
+            ballPhysics.pos.addScaledVector(ballPhysics.vel, dt);
+
+            if (ballPhysics.pos.y <= ballPhysics.radius) {
+                ballPhysics.pos.y = ballPhysics.radius;
+                if (ballPhysics.vel.y < -2.2) {
+                    ballPhysics.vel.y = -ballPhysics.vel.y * 0.56;
+                } else {
+                    ballPhysics.vel.y = 0;
+                }
+                ballPhysics.vel.x *= Math.pow(0.32, dt);
+                ballPhysics.vel.z *= Math.pow(0.32, dt);
+            }
+
+            ballGroup.position.copy(ballPhysics.pos);
+            ballGroup.rotation.z -= ballPhysics.vel.length() * dt * 1.8;
+
+            if (matchState.ballPickupCooldown <= 0) {
+                for (const p of players) {
+                    if (p.sentOff) continue;
+                    if (p.team === 'AWAY' && matchState.opponentPickupCooldown > 0) continue;
+
+                    const pPos = p.rig.root.position;
+                    const dist = Math.hypot(pPos.x - ballPhysics.pos.x, pPos.z - ballPhysics.pos.z);
+
+                    if (p.role === 'GK') {
+                        const isIncomingShot = (p.team === 'HOME' && ballPhysics.vel.x < -3) || (p.team === 'AWAY' && ballPhysics.vel.x > 3);
+                        const reachRadius = (p === controlledPlayer ? 3.5 : 2.9);
+                        if (dist < reachRadius && ballPhysics.pos.y < 3.6 && (isIncomingShot || dist < 2.1)) {
+                            p.diveTimer = 0.55;
+                            p.rig.root.rotation.z = ballPhysics.pos.z >= pPos.z ? -0.9 : 0.9;
+                            matchState.ballPickupCooldown = 0.45;
+                            if (Math.random() < 0.62 || p === controlledPlayer) {
+                                matchState.ballOwner = p;
+                                matchState.lastTouchTeam = p.team;
+                                ballPhysics.vel.set(0, 0, 0);
+                                showToast('🧤 THỦ MÔN BẮT GỌN BÓNG!', `${p.name} hóa giải pha dứt điểm!`);
+                            } else {
+                                const clearDirX = p.team === 'HOME' ? 20 : -20;
+                                ballPhysics.vel.set(clearDirX, 7.5 + Math.random() * 3.5, (Math.random() - 0.5) * 22);
+                                showToast('🥊 THỦ MÔN ĐẤM BÓNG!', `${p.name} đấm bóng giải nguy!`);
+                            }
+                            break;
+                        }
+                    } else if (dist < 1.18 && ballPhysics.pos.y < 1.6) {
+                        const prevOwner = matchState.ballOwner;
+                        matchState.ballOwner = p;
+                        matchState.lastTouchTeam = p.team;
+                        ballPhysics.vel.set(0, 0, 0);
+                        const isSimMode = Boolean((GAME_MODES[matchState.gameMode] || {}).isSim);
+                        if (p.team === 'HOME' && !matchState.gkControlActive) {
+                            setControlledPlayer(p);
+                        } else if (p.team === 'AWAY' && prevOwner && prevOwner.team === 'HOME' && !isSimMode && !matchState.gkControlActive) {
+                            const nearestHome = players
+                                .filter((hp) => hp.team === 'HOME' && hp.role !== 'GK' && !hp.sentOff)
+                                .sort((a, b) => a.rig.root.position.distanceTo(ballPhysics.pos) - b.rig.root.position.distanceTo(ballPhysics.pos))[0];
+                            if (nearestHome && nearestHome.rig.root.position.distanceTo(ballPhysics.pos) < 16) {
+                                setControlledPlayer(nearestHome);
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        function updatePlayers(dt) {
+            const diffConfig = {
+                EASY: { speedMult: 0.78, pressMult: 0.72 },
+                NORMAL: { speedMult: 0.96, pressMult: 0.98 },
+                HARD: { speedMult: 1.14, pressMult: 1.25 }
+            }[matchState.difficulty] || { speedMult: 0.96, pressMult: 0.98 };
+
+            const modeBonus = (matchState.gameMode === 'APEX' || matchState.gameMode === 'ONLINE_SIM') ? 1.12 : 1.0;
+            const isSimMode = Boolean((GAME_MODES[matchState.gameMode] || {}).isSim);
+
+            if (!isSimMode && (!controlledPlayer || controlledPlayer.team !== 'HOME' || controlledPlayer.sentOff)) {
+                const fallbackPlayer = matchState.gkControlActive
+                    ? players.find((p) => p.team === 'HOME' && p.role === 'GK')
+                    : (players.find((p) => p.team === 'HOME' && p.role !== 'GK' && !p.sentOff) || players[0]);
+                if (fallbackPlayer) setControlledPlayer(fallbackPlayer);
+            }
+
+            let closestAwayToBall = null;
+            let minAwayDist = Infinity;
+            players.forEach((p) => {
+                if (p.team === 'AWAY' && p.role !== 'GK' && !p.sentOff) {
+                    const d = Math.hypot(p.rig.root.position.x - ballPhysics.pos.x, p.rig.root.position.z - ballPhysics.pos.z);
+                    if (d < minAwayDist) {
+                        minAwayDist = d;
+                        closestAwayToBall = p;
+                    }
+                }
+            });
+
+            players.forEach((p) => {
+                if (p.sentOff) return;
+                if (p.tackleCooldown > 0) p.tackleCooldown = Math.max(0, p.tackleCooldown - dt);
+                if (p.diveTimer > 0) {
+                    p.diveTimer = Math.max(0, p.diveTimer - dt);
+                    if (p.diveTimer === 0) p.rig.root.rotation.z = 0;
+                }
+
+                const ps = p.playStyle || PLAYSTYLES.QUICK_STEP;
+                const injuryFactor = p.injured === 'SEVERE' ? 0.35 : (p.injured === 'MINOR' ? 0.78 : 1.0);
+                const pos = p.rig.root.position;
+                let desiredVx = 0;
+                let desiredVz = 0;
+
+                if (p === controlledPlayer && !isSimMode) {
+                    const keyX = (inputState.keys['KeyD'] || inputState.keys['ArrowRight'] ? 1 : 0) -
+                        (inputState.keys['KeyA'] || inputState.keys['ArrowLeft'] ? 1 : 0);
+                    const keyZ = (inputState.keys['KeyS'] || inputState.keys['ArrowDown'] ? 1 : 0) -
+                        (inputState.keys['KeyW'] || inputState.keys['ArrowUp'] ? 1 : 0);
+                    let ix = Math.abs(inputState.moveX) > 0.08 ? inputState.moveX : keyX;
+                    let iz = Math.abs(inputState.moveZ) > 0.08 ? inputState.moveZ : keyZ;
+                    const len = Math.hypot(ix, iz);
+                    if (len > 1) {
+                        ix /= len;
+                        iz /= len;
+                    }
+                    const sprinting = Boolean(inputState.keys['ShiftLeft'] || inputState.keys['ShiftRight']);
+                    const dribbleFactor = matchState.ballOwner === p ? 0.94 : 1.0;
+                    const maxSpeed = (sprinting ? 14.5 : 10.6) * ps.paceMult * injuryFactor * dribbleFactor;
+                    if (sprinting && (Math.abs(ix) > 0.05 || Math.abs(iz) > 0.05)) {
+                        p.stamina = Math.max(15, p.stamina - dt * 4.5);
+                    } else {
+                        p.stamina = Math.min(100, p.stamina + dt * 2.0);
+                    }
+                    desiredVx = ix * maxSpeed;
+                    desiredVz = iz * maxSpeed;
+                } else if (p.team === 'HOME' && (isSimMode || matchState.gkControlActive) && p.role !== 'GK') {
+                    const hasBall = matchState.ballOwner === p;
+                    const tx = hasBall ? 46 : Math.max(-46, Math.min(46, p.baseX * 0.55 + ballPhysics.pos.x * 0.5));
+                    const tz = hasBall ? Math.sin(performance.now() * 0.002 + p.squadIdx) * 8 : Math.max(-32, Math.min(32, p.baseZ * 0.6 + ballPhysics.pos.z * 0.4));
+                    const dx = tx - pos.x;
+                    const dz = tz - pos.z;
+                    const dist = Math.hypot(dx, dz);
+                    const spd = 9.6 * ps.paceMult * injuryFactor;
+                    if (dist > 0.5) {
+                        desiredVx = (dx / dist) * spd;
+                        desiredVz = (dz / dist) * spd;
+                    }
+                    if (hasBall) {
+                        if (isSimMode) setControlledPlayer(p);
+                        const distGoal = Math.hypot(52 - pos.x, pos.z);
+                        if (distGoal < 23 && Math.random() < dt * 2.5) {
+                            releaseShot(Math.random() < 0.45);
+                        } else if (Math.random() < dt * 1.4) {
+                            performPass(Math.random() < 0.4 ? 'THROUGH' : 'LOW');
+                        }
+                    }
+                } else if (p.role === 'GK') {
+                    const goalX = p.team === 'HOME' ? -49.5 : 49.5;
+                    const ballInBox = p.team === 'HOME'
+                        ? (ballPhysics.pos.x < -33 && Math.abs(ballPhysics.pos.z) < 20)
+                        : (ballPhysics.pos.x > 33 && Math.abs(ballPhysics.pos.z) < 20);
+                    const rushOut = ballInBox && !matchState.ballOwner;
+                    const targetX = rushOut
+                        ? Math.max(-50.5, Math.min(-36.5, ballPhysics.pos.x * 0.85)) * (p.team === 'HOME' ? 1 : -1)
+                        : goalX;
+                    const targetZ = Math.max(-5.1, Math.min(5.1, ballPhysics.pos.z * (rushOut ? 0.85 : 0.62)));
+                    const rushSpeed = rushOut ? 7.8 : 5.4;
+                    desiredVx = (targetX - pos.x) * rushSpeed;
+                    desiredVz = (targetZ - pos.z) * (rushSpeed + 1.0);
+
+                    if (matchState.ballOwner === p && p !== controlledPlayer) {
+                        const clearDir = p.team === 'HOME' ? 1 : -1;
+                        ballPhysics.vel.set(clearDir * 24, 6.5, (Math.random() - 0.5) * 14);
+                        matchState.ballOwner = null;
+                        matchState.ballPickupCooldown = 0.4;
+                    }
+                } else if (p.team === 'AWAY') {
+                    const isPresser = p === closestAwayToBall;
+                    const tx = isPresser
+                        ? ballPhysics.pos.x
+                        : Math.max(-46, Math.min(46, p.baseX * 0.65 + ballPhysics.pos.x * 0.45));
+                    const tz = isPresser
+                        ? ballPhysics.pos.z
+                        : Math.max(-32, Math.min(32, p.baseZ * 0.65 + ballPhysics.pos.z * 0.35));
+                    const dx = tx - pos.x;
+                    const dz = tz - pos.z;
+                    const dist = Math.hypot(dx, dz);
+                    const spd = (isPresser ? 10.6 * diffConfig.pressMult : 8.0 * diffConfig.speedMult) * modeBonus * injuryFactor;
+                    if (dist > 0.35) {
+                        desiredVx = (dx / dist) * spd;
+                        desiredVz = (dz / dist) * spd;
+                    }
+
+                    if (isPresser && matchState.ballOwner && matchState.ballOwner.team === 'HOME' && matchState.ballPickupCooldown <= 0 && matchState.opponentPickupCooldown <= 0) {
+                        const distToBall = Math.hypot(pos.x - ballPhysics.pos.x, pos.z - ballPhysics.pos.z);
+                        if (distToBall < 1.55 && p.tackleCooldown <= 0) {
+                            p.tackleCooldown = 1.1;
+                            const stealChance = 0.45 * diffConfig.pressMult * modeBonus;
+                            if (Math.random() < stealChance || distToBall < 1.05) {
+                                matchState.ballOwner = p;
+                                matchState.lastTouchTeam = 'AWAY';
+                                matchState.ballPickupCooldown = 0.35;
+                                ballPhysics.vel.set(0, 0, 0);
+                                if (!isSimMode && !matchState.gkControlActive) {
+                                    const nearbyHome = players
+                                        .filter((hp) => hp.team === 'HOME' && hp.role !== 'GK' && !hp.sentOff)
+                                        .sort((a, b) => a.rig.root.position.distanceTo(pos) - b.rig.root.position.distanceTo(pos))[0];
+                                    if (nearbyHome && nearbyHome.rig.root.position.distanceTo(pos) < 16) {
+                                        setControlledPlayer(nearbyHome);
+                                    }
+                                }
+                                showToast('⚠️ MẤT BÓNG!', `${p.name} đã áp sát cướp bóng thành công!`);
+                            }
+                        }
+                    }
+
+                    if (matchState.ballOwner === p) {
+                        const distToHomeGoal = Math.hypot(-52 - pos.x, pos.z);
+                        // Đối thủ chủ động dứt điểm khi đã tiến qua nửa sân hoặc vào tầm sút nguy hiểm
+                        const canShootNow = (pos.x < 16 && distToHomeGoal < 42) || distToHomeGoal < 26;
+                        if (canShootNow && Math.random() < dt * 11.5) {
+                            const aimZ = Math.max(-4.6, Math.min(4.6, (Math.random() - 0.5) * 8.2));
+                            const aimY = 0.85 + Math.random() * 1.95;
+                            const dir = new THREE.Vector3(-52 - pos.x, aimY, aimZ - pos.z).normalize();
+                            const shotSpeed = (30 + Math.random() * 5.5) * diffConfig.speedMult * modeBonus;
+                            ballPhysics.vel.copy(dir.multiplyScalar(shotSpeed));
+                            ballPhysics.vel.y = Math.max(2.4, ballPhysics.vel.y);
+                            ballPhysics.spinZ = (Math.random() - 0.5) * 10;
+                            p.rig.rightLeg.rotation.x = -1.05;
+                            matchState.ballOwner = null;
+                            matchState.ballPickupCooldown = 0.34;
+                            matchState.lastTouchTeam = 'AWAY';
+                            showToast('⚡ ĐỐI THỦ DỨT ĐIỂM!', `${p.name} sút thẳng về khung thành của bạn!`);
+                        } else if (Math.random() < dt * 5.2) {
+                            const mates = players.filter((m) => m.team === 'AWAY' && m.role !== 'GK' && m.id !== p.id && !m.sentOff);
+                            const homeDefenders = players.filter((hd) => hd.team === 'HOME' && !hd.sentOff);
+                            if (mates.length > 0) {
+                                mates.sort((a, b) => {
+                                    const scoreMate = (m) => {
+                                        const mPos = m.rig.root.position;
+                                        const forwardGain = pos.x - mPos.x; // Giá trị dương nghĩa là đồng đội ở gần khung thành HOME hơn
+                                        const distToPasser = Math.hypot(mPos.x - pos.x, mPos.z - pos.z);
+                                        let markerPenalty = 0;
+                                        homeDefenders.forEach((hd) => {
+                                            const dMark = Math.hypot(hd.rig.root.position.x - mPos.x, hd.rig.root.position.z - mPos.z);
+                                            if (dMark < 4.2) markerPenalty += (4.2 - dMark) * 6;
+                                        });
+                                        return -forwardGain * 1.5 + Math.abs(distToPasser - 16) * 0.35 + markerPenalty;
+                                    };
+                                    return scoreMate(a) - scoreMate(b);
+                                });
+                                const mate = mates[0];
+                                const safeTargetX = Math.max(-45, Math.min(45, mate.rig.root.position.x + mate.vel.x * 0.22));
+                                const safeTargetZ = Math.max(-27, Math.min(27, mate.rig.root.position.z + mate.vel.z * 0.22));
+                                const dx = safeTargetX - pos.x;
+                                const dz = safeTargetZ - pos.z;
+                                const passDist = Math.max(1, Math.hypot(dx, dz));
+                                const passSpeed = Math.min(21, Math.max(12.5, passDist * 0.85));
+                                ballPhysics.vel.set((dx / passDist) * passSpeed, 0.75, (dz / passDist) * passSpeed);
+                                ballPhysics.spinZ = 0;
+                                p.rig.rightLeg.rotation.x = -0.65;
+                                matchState.ballOwner = null;
+                                matchState.ballPickupCooldown = 0.26;
+                                matchState.lastTouchTeam = 'AWAY';
+                            }
+                        }
+                    }
+                } else {
+                    const tx = Math.max(-46, Math.min(46, p.baseX * 0.6 + ballPhysics.pos.x * 0.45));
+                    const tz = Math.max(-32, Math.min(32, p.baseZ * 0.6 + ballPhysics.pos.z * 0.35));
+                    const dx = tx - pos.x;
+                    const dz = tz - pos.z;
+                    const dist = Math.hypot(dx, dz);
+                    const spd = 8.4 * ps.paceMult * injuryFactor;
+                    if (dist > 0.6) {
+                        desiredVx = (dx / dist) * spd;
+                        desiredVz = (dz / dist) * spd;
+                    }
+                }
+
+                players.forEach((other) => {
+                    if (other === p || other.sentOff) return;
+                    const ox = pos.x - other.rig.root.position.x;
+                    const oz = pos.z - other.rig.root.position.z;
+                    const d = Math.hypot(ox, oz);
+                    const minSep = 1.45;
+                    if (d > 0.001 && d < minSep) {
+                        const push = ((minSep - d) / minSep) * 8.5;
+                        desiredVx += (ox / d) * push;
+                        desiredVz += (oz / d) * push;
+                    }
+                });
+
+                p.vel.x = THREE.MathUtils.lerp(p.vel.x, desiredVx, Math.min(1, dt * 10));
+                p.vel.z = THREE.MathUtils.lerp(p.vel.z, desiredVz, Math.min(1, dt * 10));
+
+                if (p.role === 'GK' && p === controlledPlayer) {
+                    pos.x = Math.max(-51.5, Math.min(-35.5, pos.x + p.vel.x * dt));
+                    pos.z = Math.max(-18.0, Math.min(18.0, pos.z + p.vel.z * dt));
+                } else {
+                    pos.x = Math.max(-52.5, Math.min(52.5, pos.x + p.vel.x * dt));
+                    pos.z = Math.max(-34.5, Math.min(34.5, pos.z + p.vel.z * dt));
+                }
+
+                const speedNow = Math.hypot(p.vel.x, p.vel.z);
+                if (speedNow > 0.25) {
+                    const targetYaw = Math.atan2(p.vel.x, p.vel.z);
+                    let diffYaw = targetYaw - p.rig.root.rotation.y;
+                    while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
+                    while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
+                    p.rig.root.rotation.y += diffYaw * Math.min(1, dt * 14);
+
+                    p.animPhase += dt * speedNow * 1.15;
+                    const legSwing = Math.sin(p.animPhase) * 0.85;
+                    const armSwing = Math.cos(p.animPhase) * 0.65;
+                    p.rig.leftLeg.rotation.x = legSwing;
+                    p.rig.rightLeg.rotation.x = -legSwing;
+                    if (p.diveTimer <= 0) {
+                        p.rig.leftArm.rotation.x = -armSwing;
+                        p.rig.rightArm.rotation.x = armSwing;
+                    }
+                } else {
+                    p.rig.leftLeg.rotation.x = THREE.MathUtils.lerp(p.rig.leftLeg.rotation.x, 0, dt * 12);
+                    p.rig.rightLeg.rotation.x = THREE.MathUtils.lerp(p.rig.rightLeg.rotation.x, 0, dt * 12);
+                    if (p.diveTimer <= 0) {
+                        p.rig.leftArm.rotation.x = THREE.MathUtils.lerp(p.rig.leftArm.rotation.x, 0, dt * 12);
+                        p.rig.rightArm.rotation.x = THREE.MathUtils.lerp(p.rig.rightArm.rotation.x, 0, dt * 12);
+                    }
+                }
+            });
+
+            if (refereeObj) {
+                const refTargetX = Math.max(-44, Math.min(44, ballPhysics.pos.x * 0.75));
+                const refTargetZ = Math.max(-28, Math.min(28, ballPhysics.pos.z * 0.75 - 8));
+                refereeObj.pos.x = THREE.MathUtils.lerp(refereeObj.pos.x, refTargetX, dt * 3.2);
+                refereeObj.pos.z = THREE.MathUtils.lerp(refereeObj.pos.z, refTargetZ, dt * 3.2);
+                refereeObj.rig.root.position.set(refereeObj.pos.x, 0, refereeObj.pos.z);
+            }
+
+            if (controlledPlayer) {
+                const stamBar = document.getElementById('stamina-bar');
+                if (stamBar) {
+                    stamBar.style.width = `${Math.max(15, Math.round(controlledPlayer.stamina))}%`;
+                }
+                if (controlledPlayer.rig && controlledPlayer.rig.ring && controlledPlayer.rig.arrowMarker) {
+                    const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.14;
+                    controlledPlayer.rig.ring.scale.set(pulse, pulse, 1);
+                    controlledPlayer.rig.arrowMarker.position.y = 3.35 + Math.sin(performance.now() * 0.008) * 0.16;
+                }
+            }
+        }
+
+        function updateCamera(dt) {
+            if (!camera) return;
+            const focus = controlledPlayer ? controlledPlayer.rig.root.position : new THREE.Vector3(0, 0, 0);
+            const desiredPos = new THREE.Vector3();
+            const lookTarget = new THREE.Vector3();
+
+            switch (matchState.cameraMode) {
+                case 1:
+                    desiredPos.set(focus.x - 16, 13, focus.z + 18);
+                    lookTarget.set(ballPhysics.pos.x * 0.6 + focus.x * 0.4, 1, ballPhysics.pos.z * 0.6 + focus.z * 0.4);
+                    break;
+                case 2:
+                    desiredPos.set(0, 56, 52);
+                    lookTarget.set(0, 0, 0);
+                    break;
+                case 3:
+                    desiredPos.set(-64, 16, ballPhysics.pos.z * 0.4);
+                    lookTarget.set(ballPhysics.pos.x, 1, ballPhysics.pos.z);
+                    break;
+                case 4: {
+                    const t = performance.now() * 0.0005;
+                    desiredPos.set(Math.cos(t) * 44, 28, Math.sin(t) * 38);
+                    lookTarget.set(ballPhysics.pos.x, 0.5, ballPhysics.pos.z);
+                    break;
+                }
+                default:
+                    desiredPos.set(ballPhysics.pos.x * 0.65 - 8, 28, ballPhysics.pos.z * 0.65 + 42);
+                    lookTarget.set(ballPhysics.pos.x * 0.75, 0.5, ballPhysics.pos.z * 0.75);
+                    break;
+            }
+
+            camera.position.lerp(desiredPos, Math.min(1, dt * 6));
+            camera.lookAt(lookTarget);
+        }
+
+        function drawRadar2D() {
+            const canvas = document.getElementById('radar-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width = canvas.clientWidth || 140;
+            const h = canvas.height = canvas.clientHeight || 90;
+
+            ctx.clearRect(0, 0, w, h);
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(4, 4, w - 8, h - 8);
+            ctx.beginPath();
+            ctx.moveTo(w / 2, 4);
+            ctx.lineTo(w / 2, h - 4);
+            ctx.stroke();
+
+            const toRadarX = (wx) => 4 + ((wx + 52) / 104) * (w - 8);
+            const toRadarY = (wz) => 4 + ((wz + 34) / 68) * (h - 8);
+
+            players.forEach((p) => {
+                if (p.sentOff) return;
+                const rx = toRadarX(p.rig.root.position.x);
+                const ry = toRadarY(p.rig.root.position.z);
+                if (p === controlledPlayer) {
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.arc(rx, ry, 6.2, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.fillStyle = p === controlledPlayer ? '#ffffff' : (p.team === 'HOME' ? '#38bdf8' : '#fb7185');
+                ctx.beginPath();
+                ctx.arc(rx, ry, p === controlledPlayer ? 3.8 : 2.6, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(toRadarX(ballPhysics.pos.x), toRadarY(ballPhysics.pos.z), 3.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function finishMatch() {
+            matchState.isRunning = false;
+            const won = matchState.scoreHome > matchState.scoreAway;
+            const draw = matchState.scoreHome === matchState.scoreAway;
+
+            let reward = 200 + matchState.scoreHome * 80;
+            if (won) reward += 500;
+            else if (draw) reward += 220;
+
+            if (matchState.gameMode === 'APEX' || matchState.gameMode === 'ONLINE_SIM') {
+                reward *= 2;
+            }
+
+            let roundNote = '';
+            if (matchState.gameMode === 'CUP') {
+                const round = TOURNAMENT_ROUNDS[matchState.tournamentRoundIndex % TOURNAMENT_ROUNDS.length];
+                if (won) {
+                    reward += round.bonus;
+                    roundNote = `Vượt qua vòng ${round.name}! `;
+                    if (matchState.tournamentRoundIndex < TOURNAMENT_ROUNDS.length - 1) {
+                        matchState.tournamentRoundIndex += 1;
+                    } else {
+                        reward += 1200;
+                        roundNote = `🏆 VÔ ĐỊCH ${matchState.tournament.name}! `;
+                        matchState.tournamentRoundIndex = 0;
+                    }
+                    updateTournamentModeUI();
+                } else {
+                    roundNote = `Dừng bước tại vòng ${round.name}. `;
+                    matchState.tournamentRoundIndex = 0;
+                    updateTournamentModeUI();
+                }
+            }
+
+            coinsBalance += reward;
+            updateCoinsUI();
+
+            const titleEl = document.getElementById('end-match-title');
+            const scoreEl = document.getElementById('end-score-display');
+            const descEl = document.getElementById('end-match-desc');
+            const rewardEl = document.getElementById('end-reward-amount');
+
+            if (titleEl) titleEl.textContent = won ? 'CHIẾN THẮNG!' : (draw ? 'HÒA KỊCH TÍNH' : 'THẤT BẠI');
+            if (scoreEl) scoreEl.textContent = `${matchState.scoreHome} - ${matchState.scoreAway}`;
+            if (descEl) descEl.textContent = `${roundNote}Đối thủ: ${matchState.opponentName} (OVR ${matchState.opponentOvr})`;
+            if (rewardEl) rewardEl.textContent = `+🪙 ${reward.toLocaleString()} Coins`;
+
+            const endModal = document.getElementById('end-modal');
+            if (endModal) {
+                endModal.classList.remove('hidden');
+                endModal.classList.add('flex');
+            }
+        }
+
+        function updateSimulation(dt) {
+            if (!matchState.isRunning) return;
+
+            matchState.remainingSeconds -= dt;
+            updateTimerDisplay();
+            if (matchState.remainingSeconds <= 0) {
+                matchState.remainingSeconds = 0;
+                updateTimerDisplay();
+                finishMatch();
+                return;
+            }
+
+            if (performance.now() >= matchState.pauseUntil) {
+                updatePlayers(dt);
+                updateBallPhysics(dt);
+                checkFootballRules();
+            }
+
+            drawRadar2D();
+        }
+
+        function startGameLoop() {
+            let lastTime = performance.now();
+            function loop(now) {
+                const dt = Math.min(0.05, (now - lastTime) / 1000);
+                lastTime = now;
+                updateSimulation(dt);
+                updateCamera(dt);
+                renderer.render(scene, camera);
+                animFrameId = requestAnimationFrame(loop);
+            }
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+            animFrameId = requestAnimationFrame(loop);
+        }
+
+        function triggerActionByName(action) {
+            if (!matchState.isRunning) return;
+            switch (action) {
+                case 'sprint':
+                    inputState.keys['ShiftLeft'] = true;
+                    setTimeout(() => { inputState.keys['ShiftLeft'] = false; }, 350);
+                    break;
+                case 'pass':
+                    performPass('LOW');
+                    break;
+                case 'lob':
+                    performPass('LOB');
+                    break;
+                case 'through':
+                    performPass('THROUGH');
+                    break;
+                case 'shoot':
+                    releaseShot(false);
+                    break;
+                case 'curve':
+                    releaseShot(true);
+                    break;
+                case 'tackle':
+                    performSlideTackle();
+                    break;
+                case 'switch':
+                    switchToNearestPlayer();
+                    break;
+                case 'penalty':
+                    setupPenaltyKick('HOME');
+                    break;
+            }
+        }
+
+        function openCardPack(packType) {
+            const costs = { STANDARD: 250, ICON: 950, OVER113: 25000 };
+            const cost = costs[packType] || 250;
+            if (coinsBalance < cost) {
+                showToast('🪙 KHÔNG ĐỦ COINS', `Bạn cần 🪙 ${cost.toLocaleString()} để mở gói này.`);
+                return;
+            }
+
+            coinsBalance -= cost;
+            updateCoinsUI();
+
+            let pulledCard;
+            if (packType === 'OVER113') {
+                const star = OVER_113_STARS[Math.floor(Math.random() * OVER_113_STARS.length)];
+                pulledCard = {
+                    num: star.num,
+                    name: star.name,
+                    pos: star.pos,
+                    ovr: star.ovr,
+                    playStyle: star.playStyle
+                };
+            } else {
+                const baseIdx = Math.floor(Math.random() * TOTAL_DATABASE_PLAYERS);
+                const raw = getPlayerFromDatabase(baseIdx);
+                const boost = packType === 'ICON' ? 12 : 0;
+                pulledCard = {
+                    num: (raw.id % 88) + 11,
+                    name: raw.name,
+                    pos: raw.pos,
+                    ovr: Math.min(99, raw.ovr + boost),
+                    playStyle: raw.playStyle
+                };
+            }
+
+            addPlayerToStartingXI(pulledCard);
+
+            const area = document.getElementById('pack-result-area');
+            if (area) {
+                area.innerHTML = `
+                    <div class="card-reveal bg-gradient-to-br from-amber-500/25 via-slate-800 to-rose-900/45 border-2 border-amber-400 rounded-2xl px-6 py-4 text-center shadow-xl">
+                        <div class="text-[11px] font-bold uppercase tracking-widest text-amber-300">SIÊU SAO MỚI • ${pulledCard.playStyle.badge}</div>
+                        <div class="font-sport font-extrabold text-3xl text-white mt-1">${pulledCard.ovr} <span class="text-sky-400 text-lg">${pulledCard.pos}</span></div>
+                        <div class="font-sport font-bold text-xl text-amber-200 mt-0.5">${pulledCard.name}</div>
+                        <div class="text-[11px] text-emerald-300 mt-2">✓ Đã đưa thẳng vào đội hình chính VN PRO</div>
+                    </div>
+                `;
+            }
+        }
+
+        function spinStarWheel() {
+            const wheelCost = 15000;
+            if (coinsBalance < wheelCost) {
+                showToast('🪙 KHÔNG ĐỦ COINS', 'Quay Vòng Quay Siêu Sao cần 🪙 15,000 Coins! (Nhập mã KHAITRUONGGAME để nhận 200,000 Coins)');
+                return;
+            }
+            coinsBalance -= wheelCost;
+            updateCoinsUI();
+
+            const winner = OVER_113_STARS[Math.floor(Math.random() * OVER_113_STARS.length)];
+            const cardToAdd = {
+                num: winner.num,
+                name: winner.name,
+                pos: winner.pos,
+                ovr: winner.ovr,
+                playStyle: winner.playStyle
+            };
+            addPlayerToStartingXI(cardToAdd);
+
+            const area = document.getElementById('pack-result-area');
+            if (area) {
+                area.innerHTML = `
+                    <div class="card-reveal bg-gradient-to-br from-purple-600/35 via-slate-900 to-amber-500/35 border-2 border-amber-300 rounded-2xl px-6 py-4 text-center shadow-2xl">
+                        <div class="text-[11px] font-bold uppercase tracking-widest text-amber-300">🎡 TRÚNG VÒNG QUAY HUYỀN THOẠI</div>
+                        <div class="font-sport font-extrabold text-3xl text-white mt-1">${winner.ovr} <span class="text-cyan-300 text-lg">${winner.pos}</span></div>
+                        <div class="font-sport font-bold text-xl text-amber-300 mt-0.5">${winner.name}</div>
+                        <div class="text-xs text-emerald-300 font-bold mt-1">${winner.playStyle.badge}</div>
+                        <div class="text-[11px] text-slate-200 mt-1.5">✓ Đã thêm vào đội hình chính!</div>
+                    </div>
+                `;
+            }
+            showToast(`🎡 TRÚNG ${winner.shortName} (${winner.ovr})!`, `Kèm ${winner.playStyle.badge} • Đã vào đội hình!`);
+        }
+
+        function startMatchFromModal() {
+            const formSelect = document.getElementById('formation-select');
+            const tourSelect = document.getElementById('tournament-select');
+            const diffSelect = document.getElementById('difficulty-select');
+            const teamNameInput = document.getElementById('custom-team-name-input');
+
+            const rawTeamName = (teamNameInput && teamNameInput.value.trim()) ? teamNameInput.value.trim().toUpperCase() : 'VN PRO';
+            matchState.teamName = rawTeamName;
+            const homeLabelEl = document.getElementById('home-team-label');
+            if (homeLabelEl) homeLabelEl.textContent = rawTeamName;
+
+            matchState.formation = (formSelect && formSelect.value) || '4-3-3';
+            const tourKey = (tourSelect && tourSelect.value) || 'UCL';
+            matchState.tournament = TOURNAMENTS[tourKey] || TOURNAMENTS.UCL;
+            matchState.difficulty = (diffSelect && diffSelect.value) || 'NORMAL';
+
+            const modeCfg = GAME_MODES[matchState.gameMode] || GAME_MODES.CUP;
+            matchState.remainingSeconds = modeCfg.duration;
+            matchState.addedSeconds = 0;
+            matchState.subsRemaining = 5;
+            matchState.scoreHome = 0;
+            matchState.scoreAway = 0;
+            matchState.cardsHome = { yellow: 0, red: 0 };
+            matchState.cardsAway = { yellow: 0, red: 0 };
+            matchState.ballOwner = null;
+            matchState.setPieceMode = null;
+
+            const hudSubs = document.getElementById('hud-subs-left');
+            if (hudSubs) hudSubs.textContent = String(matchState.subsRemaining);
+
+            updateScoreboard();
+            updateCardsSummaryUI();
+            updateTimerDisplay();
+            updateTournamentModeUI();
+            spawnTeamsAndReferee();
+            resetKickoff(null);
+
+            if (matchState.gameMode === 'VS_ATTACK') {
+                setupVSAttackSituation();
+            }
+
+            matchState.isRunning = true;
+            document.getElementById('start-modal')?.classList.add('hidden');
+            document.getElementById('end-modal')?.classList.add('hidden');
+            document.getElementById('end-modal')?.classList.remove('flex');
+            document.getElementById('hud-layer')?.classList.remove('hidden');
+
+            const isSim = Boolean((GAME_MODES[matchState.gameMode] || {}).isSim);
+            showToast(
+                isSim ? '🤖 BẮT ĐẦU ĐẤU GIẢ LẬP (AUTO)' : '🎮 BẠN TRỰC TIẾP ĐIỀU KHIỂN!',
+                isSim
+                    ? `AI đang điều khiển ${matchState.teamName} vs ${matchState.opponentName}`
+                    : `Dùng WASD / Mũi tên / Joystick để di chuyển • Đối thủ: ${matchState.opponentName}`
+            );
+        }
+
+        function bindControls() {
+            renderStartingXIUI();
+            renderWheelStrip();
+            generateTransferMarket();
+            renderFriendsModal();
+
+            window.addEventListener('keydown', (e) => {
+                inputState.keys[e.code] = true;
+                if (!matchState.isRunning) return;
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    releaseShot(Boolean(inputState.keys['KeyZ']));
+                } else if (e.code === 'KeyZ') {
+                    releaseShot(true);
+                } else if (e.code === 'KeyX' || e.code === 'KeyJ') {
+                    performPass('LOW');
+                } else if (e.code === 'KeyC' || e.code === 'KeyL') {
+                    performPass('LOB');
+                } else if (e.code === 'KeyV' || e.code === 'KeyI') {
+                    performPass('THROUGH');
+                } else if (e.code === 'KeyF' || e.code === 'KeyG') {
+                    performSlideTackle();
+                } else if (e.code === 'KeyQ' || e.code === 'KeyE' || e.code === 'Tab') {
+                    e.preventDefault();
+                    switchToNearestPlayer();
+                } else if (e.code === 'KeyK') {
+                    toggleGoalkeeperControl();
+                } else if (e.code === 'KeyP') {
+                    setupPenaltyKick('HOME');
+                } else if (e.code === 'KeyB') {
+                    openInMatchSubModal();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                inputState.keys[e.code] = false;
+            });
+
+            document.getElementById('btn-start-match')?.addEventListener('click', startMatchFromModal);
+            document.getElementById('btn-end-rematch')?.addEventListener('click', startMatchFromModal);
+            document.getElementById('btn-end-home')?.addEventListener('click', () => {
+                matchState.isRunning = false;
+                document.getElementById('end-modal')?.classList.add('hidden');
+                document.getElementById('end-modal')?.classList.remove('flex');
+                document.getElementById('hud-layer')?.classList.add('hidden');
+                document.getElementById('start-modal')?.classList.remove('hidden');
+            });
+
+            document.querySelectorAll('.gamemode-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.getAttribute('data-gamemode') || 'CUP';
+                    setGameMode(mode);
+                });
+            });
+
+            const bindHudButton = (id, handler) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.style.pointerEvents = 'auto';
+                el.style.position = 'relative';
+                el.style.zIndex = '40';
+                el.addEventListener('pointerdown', (e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    handler(e);
+                });
+            };
+
+            bindHudButton('btn-add-time', () => addExtraMatchTime(60));
+            bindHudButton('btn-hud-sub', openInMatchSubModal);
+            bindHudButton('btn-toggle-gk', toggleGoalkeeperControl);
+            bindHudButton('btn-camera-mode', (e) => {
+                matchState.cameraMode = (matchState.cameraMode + 1) % CAMERA_LABELS.length;
+                const btnEl = e.currentTarget || document.getElementById('btn-camera-mode');
+                if (btnEl) btnEl.textContent = CAMERA_LABELS[matchState.cameraMode];
+            });
+            bindHudButton('btn-toggle-phone-play', () => {
+                setPhonePlayMode(!matchState.isPhonePlay);
+            });
+            bindHudButton('btn-open-menu', () => {
+                matchState.isRunning = false;
+                document.getElementById('hud-layer')?.classList.add('hidden');
+                document.getElementById('start-modal')?.classList.remove('hidden');
+            });
+
+            document.querySelectorAll('[data-action]').forEach((btn) => {
+                btn.style.pointerEvents = 'auto';
+                btn.style.position = 'relative';
+                btn.style.zIndex = '40';
+                btn.addEventListener('pointerdown', (e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    btn.classList.add('active-key');
+                    const act = btn.getAttribute('data-action');
+                    if (act) triggerActionByName(act);
+                });
+                btn.addEventListener('pointerup', () => btn.classList.remove('active-key'));
+                btn.addEventListener('pointerleave', () => btn.classList.remove('active-key'));
+                btn.addEventListener('pointercancel', () => btn.classList.remove('active-key'));
+            });
+
+            const joyZone = document.getElementById('joystick-zone');
+            const joyKnob = document.getElementById('joystick-knob');
+            if (joyZone && joyKnob) {
+                let dragging = false;
+                const updateJoystick = (clientX, clientY) => {
+                    const rect = joyZone.getBoundingClientRect();
+                    const cx = rect.left + rect.width / 2;
+                    const cy = rect.top + rect.height / 2;
+                    const maxR = rect.width * 0.36;
+                    let dx = clientX - cx;
+                    let dy = clientY - cy;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > maxR) {
+                        dx = (dx / dist) * maxR;
+                        dy = (dy / dist) * maxR;
+                    }
+                    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+                    inputState.moveX = dx / maxR;
+                    inputState.moveZ = dy / maxR;
+                };
+                const resetJoystick = () => {
+                    dragging = false;
+                    joyKnob.style.transform = 'translate(0px, 0px)';
+                    inputState.moveX = 0;
+                    inputState.moveZ = 0;
+                };
+                joyZone.addEventListener('pointerdown', (e) => {
+                    dragging = true;
+                    joyZone.setPointerCapture?.(e.pointerId);
+                    updateJoystick(e.clientX, e.clientY);
+                });
+                joyZone.addEventListener('pointermove', (e) => {
+                    if (dragging) updateJoystick(e.clientX, e.clientY);
+                });
+                joyZone.addEventListener('pointerup', resetJoystick);
+                joyZone.addEventListener('pointercancel', resetJoystick);
+            }
+
+            const bindModalToggle = (openId, closeId, modalId, onOpen) => {
+                document.getElementById(openId)?.addEventListener('click', () => {
+                    if (onOpen) onOpen();
+                    const m = document.getElementById(modalId);
+                    m?.classList.remove('hidden');
+                    m?.classList.add('flex');
+                });
+                document.getElementById(closeId)?.addEventListener('click', () => {
+                    const m = document.getElementById(modalId);
+                    m?.classList.add('hidden');
+                    m?.classList.remove('flex');
+                });
+            };
+
+            bindModalToggle('btn-open-squad-modal', 'btn-close-squad-modal', 'squad-modal', renderSquadSwapModal);
+            bindModalToggle('btn-open-market-modal', 'btn-close-market-modal', 'market-modal', renderTransferMarket);
+            bindModalToggle('btn-open-pack-modal', 'btn-close-pack-modal', 'pack-modal', renderWheelStrip);
+            bindModalToggle('btn-open-friends-modal', 'btn-close-friends-modal', 'friends-modal', renderFriendsModal);
+            bindModalToggle('btn-open-code-modal', 'btn-close-code-modal', 'code-modal');
+
+            document.getElementById('btn-close-sub-modal')?.addEventListener('click', () => {
+                const m = document.getElementById('sub-modal');
+                m?.classList.add('hidden');
+                m?.classList.remove('flex');
+            });
+            document.getElementById('btn-confirm-sub')?.addEventListener('click', confirmInMatchSubstitution);
+            document.getElementById('btn-refresh-market')?.addEventListener('click', generateTransferMarket);
+            document.getElementById('btn-redeem-code')?.addEventListener('click', redeemGiftCode);
+            document.getElementById('btn-add-friend')?.addEventListener('click', addFriendFromInput);
+            document.getElementById('btn-spin-wheel')?.addEventListener('click', spinStarWheel);
+
+            document.querySelectorAll('[data-pack]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const pType = btn.getAttribute('data-pack') || 'STANDARD';
+                    openCardPack(pType);
+                });
+            });
+
+            document.getElementById('mode-laptop-btn')?.addEventListener('click', () => setPhonePlayMode(false));
+            document.getElementById('mode-phone-btn')?.addEventListener('click', () => setPhonePlayMode(true));
+
+            document.getElementById('btn-lite-mode')?.addEventListener('click', (e) => {
+                matchState.isLiteMode = !matchState.isLiteMode;
+                e.currentTarget.textContent = matchState.isLiteMode ? '⚡ NHẸ (LITE)' : '⚡ CAO (16GB)';
+                applyPerformanceSettings();
+            });
+
+            document.getElementById('btn-fhd-mode')?.addEventListener('click', (e) => {
+                matchState.isFullHD = !matchState.isFullHD;
+                e.currentTarget.textContent = matchState.isFullHD ? '🖥️ FULL HD: BẬT' : '🖥️ FULL HD: TẮT';
+                applyPerformanceSettings();
+            });
+
+            document.getElementById('btn-load-1gb')?.addEventListener('click', (e) => {
+                const btn = e.currentTarget;
+                if (!matchState.pack1GBLoaded) {
+                    const chunks = [];
+                    const chunkSize = 64 * 1024 * 1024;
+                    for (let c = 0; c < 16; c++) {
+                        chunks.push(new Uint8Array(chunkSize));
+                    }
+                    matchState.pack1GBBuffer = chunks;
+                    matchState.pack1GBLoaded = true;
+                    btn.textContent = '💾 Gói 1GB: ĐÃ NẠP';
+                    showToast('💾 ĐÃ NẠP GÓI DỮ LIỆU 1GB', 'Tăng tốc tài nguyên sân vận động & cầu thủ!');
+                } else {
+                    matchState.pack1GBBuffer = null;
+                    matchState.pack1GBLoaded = false;
+                    btn.textContent = '💾 Gói 1GB';
+                    showToast('💾 ĐÃ GIẢI PHÓNG GÓI 1GB', 'Đã giải phóng bộ nhớ tạm 1GB.');
+                }
+            });
+
+            document.getElementById('formation-select')?.addEventListener('change', (e) => {
+                matchState.formation = e.target.value || '4-3-3';
+                matchState.selectedTacticalSlotIdx = null;
+                renderStartingXIUI();
+                if (matchState.isRunning) {
+                    spawnTeamsAndReferee();
+                    resetKickoff(null);
+                }
+                showToast('📋 ĐỔI SƠ ĐỒ CHIẾN THUẬT', `Đã chuyển sang sơ đồ ${matchState.formation}`);
+            });
+
+            document.getElementById('custom-team-name-input')?.addEventListener('input', (e) => {
+                const val = e.target.value.trim().toUpperCase() || 'VN PRO';
+                matchState.teamName = val;
+                const homeLabelEl = document.getElementById('home-team-label');
+                const xiHeaderEl = document.getElementById('starting-xi-header');
+                if (homeLabelEl) homeLabelEl.textContent = val;
+                if (xiHeaderEl) xiHeaderEl.textContent = `Đội hình xuất phát ${val} & PlayStyles+ (Kho 17.000 cầu thủ)`;
+            });
+
+            updateTournamentModeUI();
+
+            if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+                setPhonePlayMode(true);
+            }
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            applyPerformanceSettings();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            init3DWorld();
+            bindControls();
+            updateCoinsUI();
+            startGameLoop();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "appId": "com.canhan.ultrasoccer",
+  "appName": "UltraSoccer3D",
+  "webDir": "npx cap add ios"
+}
