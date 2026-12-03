@@ -10,6 +10,9 @@ jobs:
           node-version: '24'
       - name: Setup Node & Sync Capacitor
         run: |
+          mkdir -p www
+          find . -maxdepth 3 -name "*.html" -exec cp {} www/index.html \;
+          sed -i '' 's/"webDir": "[^"]*"/"webDir": "www"/g' capacitor.config.json
           rm -rf node_modules
           npm install
           npx cap sync ios
@@ -25,3 +28,4 @@ jobs:
         with:
           name: Game-IPA
           path: ios/App/UltraSoccer3D.ipa
+
